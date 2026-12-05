@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 import {
   Sparkles, Send, Pencil, RefreshCw, UserCheck, SkipForward, Loader2, Check, X,
-  Clock, Globe, ShieldCheck, History, GraduationCap, Inbox as InboxIcon,
+  Clock, Globe, ShieldCheck, History, GraduationCap, Inbox as InboxIcon, ExternalLink,
 } from 'lucide-react';
 import type { AiDraft, AiLesson } from '@/lib/types/chat';
 
@@ -237,6 +237,11 @@ function DraftCard({ draft, tenantId, lang, onError }: { draft: AiDraft; tenantI
         <a className="font-semibold text-purple-700 dark:text-purple-300 hover:underline" href={`/${lang}/workspaces/${tenantId}/inbox?conversation=${draft.conversation_id}`}>#{draft.conversation_id}</a>
         <span className="font-medium text-gray-800 dark:text-gray-200">{draft.visitor?.name || t('guest')}</span>
         {draft.visitor?.is_verified && <span className="inline-flex items-center gap-1 text-green-700"><ShieldCheck className="h-3 w-3" /> {t('verified')}</span>}
+        {!!(draft.metadata as any)?.sayt_user_id && (
+          <a className="inline-flex items-center gap-1 text-purple-700 dark:text-purple-300 hover:underline" href={`https://api.websiteca.com/admin/users/${(draft.metadata as any).sayt_user_id}`} target="_blank" rel="noopener noreferrer" title={t('adminAccount')}>
+            ID {(draft.metadata as any).sayt_user_id} <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
         {draft.source && <span className="inline-flex items-center gap-1"><Globe className="h-3 w-3" /> {draft.source === 'ureb' ? 'ureb.com' : 'sayt.az'}</span>}
         {draft.page_url && <span className="truncate max-w-[260px]" title={draft.page_url}>{draft.page_url.replace(/^https?:\/\//, '')}</span>}
         <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {t('lastMessage', { time: timeAgo(draft.last_visitor_at, t) })}</span>

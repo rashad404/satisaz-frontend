@@ -1785,7 +1785,8 @@
       "takeOver": "Отвечу сам",
       "skip": "Пропустить",
       "accept": "Принять",
-      "reject": "Отклонить"
+      "reject": "Отклонить",
+      "adminAccount": "Аккаунт в админке sayt.az"
     },
     "conversations": {
       "title": "Диалоги",

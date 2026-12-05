@@ -1784,7 +1784,8 @@
       "takeOver": "I'll reply myself",
       "skip": "Skip",
       "accept": "Accept",
-      "reject": "Reject"
+      "reject": "Reject",
+      "adminAccount": "Account in sayt.az admin"
     },
     "conversations": {
       "title": "Conversations",

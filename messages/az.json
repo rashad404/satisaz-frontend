@@ -1782,7 +1782,8 @@
       "takeOver": "Özüm cavablayıram",
       "skip": "Keç",
       "accept": "Qəbul",
-      "reject": "Rədd"
+      "reject": "Rədd",
+      "adminAccount": "sayt.az admin panelində hesab"
     },
     "conversations": {
       "title": "Söhbətlər",
