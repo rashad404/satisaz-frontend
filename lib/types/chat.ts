@@ -128,6 +128,8 @@ export interface Conversation {
   human_took_over_at?: string;
   closed_at?: string;
   metadata?: Record<string, unknown>;
+  // AI agent (Aysel) pause state; null for tenants without the AI agent
+  ai_assist?: { paused: boolean; manual: boolean; until: string | null } | null;
   created_at: string;
   updated_at: string;
   // Relationships

@@ -93,6 +93,7 @@ interface ChatContextValue {
   acceptConversation: (conversationId: number) => Promise<void>;
   takeoverConversation: (conversationId: number) => Promise<void>;
   closeConversation: (conversationId: number) => Promise<void>;
+  setAiPaused: (conversationId: number, paused: boolean) => Promise<void>;
   transferConversation: (conversationId: number, toAgentId: number, reason?: string) => Promise<void>;
   declineConversation: (conversationId: number) => Promise<void>;
   updateMyStatus: (status: AgentStatusType) => Promise<void>;
@@ -687,12 +688,26 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
     }
   }, [tenantId, subscribeToConversation]);
 
+  // Apply an AI pause state to the open chat and its list row
+  const applyAiAssist = useCallback((conversationId: number, aiAssist: Conversation['ai_assist']) => {
+    setActiveConversation((prev) => prev && prev.id === conversationId ? { ...prev, ai_assist: aiAssist } : prev);
+    setConversations((prev) => prev.map((c) => c.id === conversationId ? { ...c, ai_assist: aiAssist } : c));
+  }, []);
+
   // Send message
   const sendMessage = useCallback(async (content: string, files?: File[], alsoEmail?: boolean) => {
     if (!activeConversation) return;
 
     try {
       const response = await chatApi.messages.send(tenantId, activeConversation.id, { content, files, alsoEmail });
+      // The server keeps Aysel out of the chat for 30 minutes after a manual reply
+      if (activeConversation.ai_assist) {
+        applyAiAssist(activeConversation.id, {
+          ...activeConversation.ai_assist,
+          paused: true,
+          until: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        });
+      }
       // Message will be added via WebSocket event - add only if not already present
       setMessages((prev) => {
         if (prev.some((m) => m.id === response.data.id)) {
@@ -704,7 +719,7 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
       console.error('Failed to send message:', error);
       throw error;
     }
-  }, [tenantId, activeConversation]);
+  }, [tenantId, activeConversation, applyAiAssist]);
 
   // Accept conversation
   const acceptConversation = useCallback(async (conversationId: number) => {
@@ -750,6 +765,12 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
       throw error;
     }
   }, [tenantId]);
+
+  // Pause or resume Aysel for one conversation
+  const setAiPaused = useCallback(async (conversationId: number, paused: boolean) => {
+    const response = await chatApi.conversations.aiPause(tenantId, conversationId, paused);
+    applyAiAssist(conversationId, response.data.ai_assist);
+  }, [tenantId, applyAiAssist]);
 
   // Transfer conversation
   const transferConversation = useCallback(async (conversationId: number, toAgentId: number, reason?: string) => {
@@ -958,6 +979,7 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
     acceptConversation,
     takeoverConversation,
     closeConversation,
+    setAiPaused,
     transferConversation,
     declineConversation,
     updateMyStatus,

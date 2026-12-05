@@ -22,6 +22,8 @@ import {
   Hash,
   Check,
   ShieldCheck,
+  Sparkles,
+  PauseCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -40,6 +42,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
     activeConversation,
     takeoverConversation,
     closeConversation,
+    setAiPaused,
     transferConversation,
     agents,
   } = useChat();
@@ -90,6 +93,53 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  // Aysel stays out while paused by hand, or for 30 min after a manual reply
+  const aiAssist = activeConversation.ai_assist;
+  const aiPaused = !!aiAssist && (aiAssist.manual || (!!aiAssist.until && new Date(aiAssist.until).getTime() > Date.now()));
+
+  const handleAiToggle = async () => {
+    if (isProcessing) return;
+    setIsProcessing(true);
+    try {
+      await setAiPaused(activeConversation.id, !aiPaused);
+    } catch (error) {
+      console.error('Failed to toggle AI pause:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const getAiToggle = () => {
+    if (!aiAssist || status === 'closed') return null;
+    if (aiPaused) {
+      const until = !aiAssist.manual && aiAssist.until
+        ? new Date(aiAssist.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : null;
+      return (
+        <button
+          onClick={handleAiToggle}
+          disabled={isProcessing}
+          title={t('aiResumeHint')}
+          className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900 rounded-full transition-colors disabled:opacity-50"
+        >
+          <PauseCircle className="h-3 w-3" />
+          <span className="hidden sm:inline">{until ? t('aiPausedUntil', { time: until }) : t('aiPaused')}</span>
+        </button>
+      );
+    }
+    return (
+      <button
+        onClick={handleAiToggle}
+        disabled={isProcessing}
+        title={t('aiPauseHint')}
+        className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-400 hover:bg-purple-200 dark:hover:bg-purple-900 rounded-full transition-colors disabled:opacity-50"
+      >
+        <Sparkles className="h-3 w-3" />
+        <span className="hidden sm:inline">{t('aiOn')}</span>
+      </button>
+    );
   };
 
   const getStatusBadge = () => {
@@ -160,6 +210,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
             <div className="flex items-center gap-1.5">
               {getStatusBadge()}
               {getHandlerBadge()}
+              {getAiToggle()}
             </div>
           </div>
           {/* Desktop: show details */}

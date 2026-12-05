@@ -229,6 +229,14 @@ export const conversationsApi = {
     );
     return response.data;
   },
+
+  aiPause: async (tenantId: number, conversationId: number, paused: boolean) => {
+    const response = await apiClient.post<{ status: string; data: { ai_assist: Conversation['ai_assist'] } }>(
+      `/tenants/${tenantId}/conversations/${conversationId}/ai-pause`,
+      { paused }
+    );
+    return response.data;
+  },
 };
 
 // Message APIs

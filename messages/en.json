@@ -1569,7 +1569,12 @@
         "transferTitle": "Transfer conversation",
         "transferHint": "Select an agent to transfer this conversation to:",
         "noAgentsOnline": "No other agents are online",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "aiOn": "Aysel on",
+        "aiPaused": "Aysel paused",
+        "aiPausedUntil": "Aysel paused until {time}",
+        "aiPauseHint": "Pause Aysel in this chat",
+        "aiResumeHint": "Resume Aysel in this chat"
       },
       "window": {
         "selectTitle": "Select a conversation",

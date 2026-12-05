@@ -1567,7 +1567,12 @@
         "transferTitle": "Söhbəti ötür",
         "transferHint": "Söhbəti hansı operatora ötürək?",
         "noAgentsOnline": "Onlayn başqa operator yoxdur",
-        "cancel": "Ləğv et"
+        "cancel": "Ləğv et",
+        "aiOn": "Aysel aktiv",
+        "aiPaused": "Aysel dayandırılıb",
+        "aiPausedUntil": "Aysel {time}-dək dayandırılıb",
+        "aiPauseHint": "Bu söhbətdə Ayseli dayandır",
+        "aiResumeHint": "Bu söhbətdə Ayseli yenidən aktiv et"
       },
       "window": {
         "selectTitle": "Söhbət seçin",
