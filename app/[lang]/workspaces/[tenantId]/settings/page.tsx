@@ -37,6 +37,8 @@ export default function SettingsPage() {
   const tenantId = Number(params.tenantId);
   const lang = params.lang as string;
 
+  const [appVisible, setAppVisible] = useState(false);
+  const [appDescription, setAppDescription] = useState('');
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [timezone, setTimezone] = useState('Asia/Baku');
@@ -61,6 +63,8 @@ export default function SettingsPage() {
   useEffect(() => {
     if (tenant) {
       setName(tenant.name);
+      setAppVisible(tenant.settings?.customer_app_visible ?? false);
+      setAppDescription(tenant.settings?.customer_app_description ?? '');
       setSlug(tenant.slug);
       setTimezone(tenant.settings?.timezone || 'Asia/Baku');
       setAiTimeoutSeconds(tenant.settings?.ai_timeout_seconds || 30);
@@ -80,6 +84,8 @@ export default function SettingsPage() {
 
     try {
       const settings: TenantSettings = {
+        customer_app_visible: appVisible,
+        customer_app_description: appDescription,
         timezone,
         ai_timeout_seconds: aiTimeoutSeconds,
         business_hours: {
@@ -213,6 +219,12 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-6 space-y-4">
+          <h2 className="text-lg font-semibold">satis.az tətbiqi</h2>
+          <label className="flex items-center gap-3"><input type="checkbox" checked={appVisible} onChange={e => setAppVisible(e.target.checked)} />Appda görünsün</label>
+          <p className="text-sm text-gray-500">Müştərilər şirkətinizi tətbiqdə tapıb söhbətə başlaya bilsin.</p>
+          <label className="block">Qısa təsvir<input maxLength={160} value={appDescription} onChange={e => setAppDescription(e.target.value)} className="block w-full mt-2 px-4 py-2 border rounded-lg dark:bg-gray-800" /></label>
+        </div>
         {/* AI Settings */}
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-6">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('aiSettings')}</h2>

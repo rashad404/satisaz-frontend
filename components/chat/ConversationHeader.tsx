@@ -245,6 +245,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
                 {new Date(activeConversation.created_at).toLocaleTimeString()}
               </span>
             </div>
+            {activeConversation.metadata?.source === "customer_app" && <span className="text-xs text-purple-600">satis.az tətbiqi</span>}
             {activeConversation.metadata?.page_url && (
               <div className="flex items-center gap-1">
                 <Globe className="h-3 w-3 flex-shrink-0" />

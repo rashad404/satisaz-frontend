@@ -16,6 +16,8 @@ export interface Tenant {
 }
 
 export interface TenantSettings {
+  customer_app_visible?: boolean;
+  customer_app_description?: string;
   ai_timeout_seconds?: number;
   ai_review_mode?: boolean;
   business_hours?: BusinessHours;
