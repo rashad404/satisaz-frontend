@@ -1788,7 +1788,9 @@
       "skip": "Keç",
       "accept": "Qəbul",
       "reject": "Rədd",
-      "adminAccount": "sayt.az admin panelində hesab"
+      "adminAccount": "sayt.az admin panelində hesab",
+      "closedChat": "Söhbət bağlanıb",
+      "closedChatHint": "Müştəri söhbəti bağlayıb, cavab göndərilə bilməz. Rədd edin."
     },
     "conversations": {
       "title": "Söhbətlər",

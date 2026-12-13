@@ -1790,7 +1790,9 @@
       "skip": "Skip",
       "accept": "Accept",
       "reject": "Reject",
-      "adminAccount": "Account in sayt.az admin"
+      "adminAccount": "Account in sayt.az admin",
+      "closedChat": "Chat closed",
+      "closedChatHint": "The customer closed the chat, so the reply can't be sent. Skip it."
     },
     "conversations": {
       "title": "Conversations",

@@ -219,6 +219,7 @@ function DraftCard({ draft, tenantId, lang, onError }: { draft: AiDraft; tenantI
 
   const edited = text.trim() !== draft.draft.trim();
   const regenerating = draft.status === 'regenerating';
+  const closed = draft.conversation_status === 'closed';
 
   const run = async (name: string, fn: () => Promise<unknown>) => {
     setBusy(name); onError(null);
@@ -243,6 +244,7 @@ function DraftCard({ draft, tenantId, lang, onError }: { draft: AiDraft; tenantI
           </a>
         )}
         {draft.source && <span className="inline-flex items-center gap-1"><Globe className="h-3 w-3" /> {draft.source === 'ureb' ? 'ureb.com' : 'sayt.az'}</span>}
+        {closed && <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950 px-2 py-0.5 font-medium text-red-700 dark:text-red-300">{t('closedChat')}</span>}
         {draft.page_url && <span className="truncate max-w-[260px]" title={draft.page_url}>{draft.page_url.replace(/^https?:\/\//, '')}</span>}
         <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {t('lastMessage', { time: timeAgo(draft.last_visitor_at, t) })}</span>
         {draft.round > 1 && <span className="rounded bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-1.5 py-0.5">{t('variant', { n: draft.round })}</span>}
@@ -304,7 +306,7 @@ function DraftCard({ draft, tenantId, lang, onError }: { draft: AiDraft; tenantI
           )}
 
           <div className="flex flex-wrap gap-2 mt-auto">
-            <button onClick={sendNow} disabled={regenerating || !!busy || !text.trim()}
+            <button onClick={sendNow} disabled={closed || regenerating || !!busy || !text.trim()} title={closed ? t('closedChatHint') : undefined}
               className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 text-sm font-medium disabled:opacity-50">
               {busy === 'send' ? <Loader2 className="h-4 w-4 animate-spin" /> : (edited ? <Pencil className="h-4 w-4" /> : <Send className="h-4 w-4" />)}
               {edited ? t('sendEdited') : t('send')}

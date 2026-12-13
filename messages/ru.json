@@ -1791,7 +1791,9 @@
       "skip": "Пропустить",
       "accept": "Принять",
       "reject": "Отклонить",
-      "adminAccount": "Аккаунт в админке sayt.az"
+      "adminAccount": "Аккаунт в админке sayt.az",
+      "closedChat": "Чат закрыт",
+      "closedChatHint": "Клиент закрыл чат, ответ отправить нельзя. Пропустите его."
     },
     "conversations": {
       "title": "Диалоги",
