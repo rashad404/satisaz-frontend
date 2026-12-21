@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutDashboard,
+  TrendingUp,
   Menu,
   X,
   Loader2,
@@ -128,6 +129,11 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       badge: undefined, // Could show unread count
     },
     {
+      label: lang === 'az' ? 'Satış' : lang === 'ru' ? 'Продажи' : 'Sales',
+      icon: TrendingUp,
+      href: `${basePath}/sales`,
+    },
+    {
       label: t('ws.nav.aysel'),
       icon: Sparkles,
       href: `${basePath}/aysel`,
@@ -191,6 +197,8 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
 
   // Filter nav items based on role
   const visibleNavItems = navItems.filter(item => {
+    if (item.href === `${basePath}/sales` && process.env.NODE_ENV === 'production' &&
+        String(tenantId) !== process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID) return false;
     if ('adminOnly' in item && item.adminOnly && !isAdminOrOwner) {
       return false;
     }

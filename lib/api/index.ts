@@ -1,8 +1,8 @@
 // V1 API Clients
 export { default as apiClient } from './client';
 export { default as serviceTypesApi, type CreateServiceTypeData } from './serviceTypes';
-export { default as customersApi, type CustomerFilters, type CustomerData } from './customers';
-export { default as servicesApi, type ServiceFilters, type ServiceData } from './services';
+export { default as customersApi, type CustomerFilters } from './customers';
+export { default as servicesApi, type ServiceFilters } from './services';
 export { default as quickSendApi, type SendMessageData, type BulkSendResult, type PreviewResult } from './quickSend';
 export { default as campaignsApi, type CampaignFilters, type CreateCampaignData, type PreviewParams, type PreviewResult as CampaignPreviewResult, type PlannedContact, type AttributeSchema, type CampaignChannel, type SegmentFilter, type EmailSender, type CampaignMessage } from './campaigns';
 export { default as templatesApi, type CreateTemplateData } from './templates';

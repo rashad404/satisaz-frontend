@@ -4,9 +4,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Sparkles, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import alertsService from '@/lib/api/alerts';
+type AlertParser = (query: string) => Promise<{
+  service: string; crypto_id?: string; crypto_symbol?: string; operator?: string;
+  value?: number; url?: string; condition?: string;
+}>;
 
-export default function SearchMonitor() {
+export default function SearchMonitor({ parseAlert }: { parseAlert?: AlertParser } = {}) {
   const t = useTranslations();
   const [query, setQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -39,7 +42,8 @@ export default function SearchMonitor() {
 
     try {
       // Call AI to parse the alert
-      const result = await alertsService.parseAlert(query);
+      if (!parseAlert) throw new Error('Alert parsing is unavailable');
+      const result = await parseAlert(query);
 
       // Check if service is available
       const availableServices = ['crypto', 'website'];

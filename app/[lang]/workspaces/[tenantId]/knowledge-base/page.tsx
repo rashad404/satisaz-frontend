@@ -94,7 +94,8 @@ export default function KnowledgeBasePage() {
 
       const response = await knowledgeBaseApi.list(tenantId, params as { search?: string; type?: string });
       // Handle both array and paginated response
-      const itemsData = Array.isArray(response.data) ? response.data : (response.data?.data || []);
+      const payload = response.data as KnowledgeBaseItem[] | { data?: KnowledgeBaseItem[] };
+      const itemsData = Array.isArray(payload) ? payload : (payload?.data || []);
       setItems(itemsData);
     } catch (err) {
       console.error('Failed to load knowledge base:', err);
