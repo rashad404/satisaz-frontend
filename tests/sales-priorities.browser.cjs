@@ -6,7 +6,8 @@ const now=1800000000
 const rows=['hosting','email'].map((product,i)=>({id:i+1,account:String(i+1),product,stage:'abandoned',checkout:now-4000,status:'open',opened:now-5000,due:now-300,history:[],followups:[],version:1}))
 const board={rows,now,manager:true,agents:{},ledger:[],visitors:[],workspace:'Sample',names:{1:'Example A',2:'Example B'},priorities:[
  {deal:1,account:'1',stage:'abandoned',state:'checkout',product:'hosting',at:now-4000,facts:{topics:['hosting']},analysis:{intent:'hosting',why:'Compared hosting.',likelihood:'high',draft:'Salam, hostinq seçimi ilə bağlı kömək lazımdır?',action:'Review the order first.'}},
- {deal:2,account:'2',stage:'abandoned',state:'support',product:'email',at:now-5000,facts:{unanswered:true}}
+ {deal:2,account:'2',stage:'abandoned',state:'support',product:'email',at:now-5000,facts:{unanswered:true}},
+ {account:'3',stage:'expiring',state:'renewal',product:'domain',at:1797864482,expires:Date.parse('2026-12-21T20:00:00Z')/1000}
 ]}
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true})
@@ -26,6 +27,10 @@ const board={rows,now,manager:true,agents:{},ledger:[],visitors:[],workspace:'Sa
   const queue=p.locator('button.priorityRow')
   await queue.first().waitFor()
   assert.match(await queue.first().innerText(),/Support first/)
+  const renewal=await queue.filter({hasText:'Review renewal'}).innerText()
+  assert.match(renewal,/22 Dec 2026/)
+  assert.doesNotMatch(renewal,/08:48|14:00/)
+  assert.match(renewal,/No customer activity recorded/)
   assert(await queue.evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth+1)))
   await p.locator('#status').selectOption('checkout')
   assert.equal(await queue.count(),1)
@@ -34,7 +39,7 @@ const board={rows,now,manager:true,agents:{},ledger:[],visitors:[],workspace:'Sa
   await p.keyboard.press('Escape')
   await p.locator('nav [data-tab=activity]').click()
   await p.locator('nav [data-tab=priority]').click()
-  assert.equal(await queue.count(),2)
+  assert.equal(await queue.count(),3)
   assert.deepEqual(errors,[])
   console.log(width,'priority order, search filter, details, draft and navigation passed')
   await p.close()

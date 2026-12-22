@@ -1,3 +1,5 @@
+import {expiryDate} from './timing.mjs'
+
 export const actions={review:'Review needs',payment:'Check payment',call:'Call',whatsapp:'WhatsApp',email:'Email',support:'Technical help'}
 export const outcomes={none:'No new outcome',reached:'Reached customer',no_answer:'No answer',later:'Requested a callback',declined:'Not interested',support:'Needs support',optout:'Do not contact'}
 const verbs={page:'Visited',compare:'Compared plans',term:'Chose a period',search:'Opened search',result:'Viewed search result',configure:'Configured order',account:'Opened account',explore:'Explored services',supportForm:'Opened support form'}
@@ -95,7 +97,7 @@ export function showCustomer(box,data,deal,sample,request){
         ${'ip' in device?row('Last IP',device.ip):''}</dl>
         <small>Recent signed-in activity · last 30 days</small>${activityHistory(p.visits)}`:'<small>No signed-in visits recorded yet.</small>'}
     </details>
-    <details><summary>Services · ${total}</summary>${services.map(([key,v])=>`<h4>${esc(key)} · ${v.total}</h4>${v.items.map(item=>line(item.label,[item.status,item.expiry?date(item.expiry):'',item.permit?'Permit in effect':''].filter(Boolean).join(' · '),serviceLinks(key,item))).join('')}`).join('')}<small>Up to 10 per service</small></details>
+    <details><summary>Services · ${total}</summary>${services.map(([key,v])=>`<h4>${esc(key)} · ${v.total}</h4>${v.items.map(item=>line(item.label,[item.status,item.expiry?'Expiry '+expiryDate(item.expiry)+' (Baku)':'',item.permit?'Permit in effect':''].filter(Boolean).join(' · '),serviceLinks(key,item))).join('')}`).join('')}<small>Up to 10 per service</small></details>
     ${p.purchases?`<details><summary>Recent purchases · ${p.purchases.length}</summary>${p.purchases.map(x=>line(x.service+' · '+x.action+' · '+x.amount+' '+x.currency,x.transaction_date,external(links?.sale(x),'View transaction'))).join('')}</details>`:''}
     <details><summary>Linked conversations · ${p.conversations.length}</summary>${p.conversations.map(x=>`<div class="history">${sample?'Sample conversation':`<a href="./inbox?conversation=${Number(x.id)}">Open conversation</a>`} · ${esc(x.state)}<small>${date(x.at)}</small></div>`).join('')||'<small>No verified conversation link.</small>'}</details>
   </section>`

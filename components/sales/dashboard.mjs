@@ -1,6 +1,7 @@
 import {report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
 import {actions,outcomes,showCustomer} from './customer.mjs'
 import {describe,evidenceLines,filters,rank} from './priorities.mjs'
+import {expiryDate,withActivity,followUpTime} from './timing.mjs'
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const products={general:'Sayt.az',domain:'Domain',hosting:'Web hosting',email:'Business email',support:'Technical support',website:'Website'}
@@ -21,7 +22,7 @@ const searchable=value=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'
 const datetime=t=>new Date(t*1000-new Date(t*1000).getTimezoneOffset()*60000).toISOString().slice(0,16)
 const tabs={opportunities:'Opportunities',abandoned:'Abandoned checkouts',renewals:'Renewal recovery',tasks:'Tasks',reports:'Reports'}
 const hold=r=>r.hold?.split(',').map(h=>events[h]).join(', ')
-const summary=r=>r.won?money({[r.currency]:r.cents}):r.expires?(r.stage==='lapsed'?'Expired ':'Expires ')+date(r.expires):r.checkout?'Checkout '+date(r.checkout):'Opened '+date(r.opened)
+const summary=r=>r.won?money({[r.currency]:r.cents}):r.expires?(r.stage==='lapsed'?'Expired ':'Expires ')+expiryDate(r.expires)+' (Baku)':r.checkout?'Checkout '+date(r.checkout):'Opened '+date(r.opened)
 
 export function mountSales(root,request){
   let board,tab='opportunities',owner='',status='',search='',days=0,page=0,selected=null,disposed=false,saving=false
@@ -212,15 +213,15 @@ export function mountSales(root,request){
     if(tab==='priority'){
       $('#status').setAttribute('aria-label','Follow-up priority')
       $('#status').innerHTML=options(filters,status)
-      const items=rank(board.priorities||[],status,days?board.now-days*86400:0)
+      const items=rank(withActivity(board),status,days?board.now-days*86400:0)
         .filter(x=>searchable([customer(x.account),'#'+x.account,x.need,x.reason,x.title,name(x.owner),x.instruction].join(' ')).includes(searchable(search)))
       page=Math.max(0,Math.min(page,Math.ceil(items.length/size)-1))
       const content=items.slice(page*size,page*size+size).map(x=>`<button class="deal priorityRow" ${x.deal?'data-id="'+x.deal+'"':'data-visitor="'+esc(x.account)+'"'}>
-        <span>${identity(x.account,name(x.owner))}<small>${date(x.at)}</small></span>
-        <span><b>${esc(x.need)}</b><small>${esc(x.reason)}${x.expires?' · '+date(x.expires):''}</small></span>
+        <span>${identity(x.account,name(x.owner))}<small>${x.activity?esc(x.activity)+' · '+date(x.at):'No customer activity recorded'}</small></span>
+        <span><b>${esc(x.need)}</b><small>${esc(x.reason)}${x.expires?' · '+expiryDate(x.expires):''}</small></span>
         <span class="intent">${esc(x.likelihood)}<small>${x.analysis?'AI estimate':'Evidence only'}</small></span>
         <span><b>${esc(x.title)}</b><small>${esc(x.instruction)}</small></span>${icon('next')}</button>`).join('')
-      $('#results').innerHTML=`<div class="notice"><b>${items.filter(x=>x.review).length} to review</b> · ${items.length} accounts · ${items.filter(x=>x.analysis).length} AI assessments<br><small>One row per customer. Intent is an estimate. Verify contact permission before outreach.</small></div>
+      $('#results').innerHTML=`<div class="notice"><b>${items.filter(x=>x.review).length} to review</b> · ${items.length} accounts · ${items.filter(x=>x.analysis).length} AI assessments<br><small>Activity in your local time · Expiry dates in Baku time. Verify contact permission before outreach.</small></div>
         <div class="cols priorityRow"><span>Customer</span><span>Likely need & evidence</span><span>Buying intent</span><span>Next step</span></div>
         ${content||'<div class="empty">No matching customers.</div>'}${pagination(items.length)}`
       return
@@ -266,7 +267,7 @@ export function mountSales(root,request){
     page=Math.max(0,Math.min(page,Math.ceil(list.length/size)-1))
     const markup=list.slice(page*size,page*size+size).map(x=>`<button class="deal" data-id="${x.id}">
       <span class="product"><i>${icon(x.product)}</i>${identity(x.account,title(x))}</span>
-      <span>${signal(x)}</span>${avatar(x.owner)}<span class="due ${actionable(x)&&x.due<=board.now?'late':''}">${actionable(x)?date(x.due):'·'}<small>${esc(x.won?summary(x):x.hold?hold(x):actionable(x)?actions[x.nextAction]:'')}</small></span>
+      <span>${signal(x)}${x.expires&&!x.won?'<small>'+esc(summary(x))+'</small>':''}</span>${avatar(x.owner)}<span class="due ${actionable(x)&&x.due<=board.now?'late':''}">${actionable(x)?followUpTime(x,board.now,date):'·'}<small>${esc(x.won?summary(x):x.hold?hold(x):actionable(x)?actions[x.nextAction]:'')}</small></span>
       <span>${pill(x.status)}</span>${icon('next')}</button>`).join('')
     $('#results').innerHTML=`<div class="cols"><span>Customer</span><span>Customer activity</span><span>Assigned to</span><span>Next follow-up</span><span>Task status</span></div>
       ${markup||'<div class="empty">No matching records</div>'}
