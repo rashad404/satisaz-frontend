@@ -19,7 +19,7 @@ export function contactDrafts(deal,profile,message){
   if(!['expiring','lapsed'].includes(deal.stage)){
     const body=message.replace(/^Salam[.!]?\s*/iu,'')
     return {target:'',subject:(titles[deal.product]||'Sayt.az xidmətləri')+' ilə bağlı kömək',
-      email:greeting+'\n\n'+body+'\n\n'+help+sign,whatsapp:message,call:call+'\n\n'+body}
+      email:greeting+'\n\n'+body+'\n\n'+help+sign,whatsapp:message,sms:'Sayt.az: '+body,call:call+'\n\n'+body}
   }
   const domain=deal.product==='domain'
   const list=profile.services?.[deal.product]
@@ -36,13 +36,11 @@ export function contactDrafts(deal,profile,message){
   return {target,subject:label+' yenilənməsi · '+when,
     email:greeting+'\n\n'+detail+'\n\n'+next+sign,
     whatsapp:greeting+' '+detail+' Yeniləməyə kömək edək?',
+    sms:'Sayt.az: '+detail+(lapsed?'':' '+link),
     call:call+'\n\n'+detail+' Xidmətdən istifadə etməyə davam etmək istəyirsiniz?'}
 }
 
-export function contactLink(channel,email,phone,subject,text){
-  if(channel==='call'&&phone&&dialNumber(phone)===phone)return 'tel:'+phone
-  if(!text.trim())throw Error('Missing text')
-  if(channel==='whatsapp'&&phone&&dialNumber(phone)===phone)return 'https://wa.me/'+phone.slice(1)+'?text='+encodeURIComponent(text)
-  if(channel!=='email'||!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)||!subject.trim()||/[\r\n]/.test(subject))throw Error('Invalid draft')
-  return 'mailto:'+email.replaceAll('%','%25')+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(text.replace(/\r?\n/g,'\r\n'))
+export function whatsappLink(phone,text){
+  if(!phone||dialNumber(phone)!==phone||!text.trim())throw Error('Invalid draft')
+  return 'https://wa.me/'+phone.slice(1)+'?text='+encodeURIComponent(text)
 }

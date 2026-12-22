@@ -1,7 +1,8 @@
+import {mountOutreach} from './outreach.mjs'
 import {report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
 import {actions,outcomes,showCustomer} from './customer.mjs'
 import {describe,evidenceLines,filters,rank} from './priorities.mjs'
-import {expiryDate,withActivity,followUpTime} from './timing.mjs'
+import {expiryDate,withActivity,followUpTime,queueTiming} from './timing.mjs'
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const products={general:'Sayt.az',domain:'Domain',hosting:'Web hosting',email:'Business email',support:'Technical support',website:'Website'}
@@ -24,7 +25,37 @@ const tabs={opportunities:'Opportunities',abandoned:'Abandoned checkouts',renewa
 const hold=r=>r.hold?.split(',').map(h=>events[h]).join(', ')
 const summary=r=>r.won?money({[r.currency]:r.cents}):r.expires?(r.stage==='lapsed'?'Expired ':'Expires ')+expiryDate(r.expires)+' (Baku)':r.checkout?'Checkout '+date(r.checkout):'Opened '+date(r.opened)
 
-export function mountSales(root,request){
+export function mountTheme(root,before){
+  const key='satis.sales.theme'
+  const system=window.matchMedia('(prefers-color-scheme: dark)')
+  const button=document.createElement('button')
+  button.type='button'
+  button.className='salesTheme'
+  before.before(button)
+  let saved
+  try{saved=localStorage.getItem(key)}catch{/* Session-only when storage is unavailable. */}
+  function renderTheme(){
+    const dark=saved==='dark'||(saved!=='light'&&system.matches)
+    root.dataset.theme=dark?'dark':'light'
+    button.title=dark?'Switch to light mode':'Switch to dark mode'
+    button.setAttribute('aria-label',button.title)
+    button.innerHTML=`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${dark?
+      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>':
+      '<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>'}</svg>`
+  }
+  button.onclick=()=>{
+    saved=root.dataset.theme==='dark'?'light':'dark'
+    renderTheme()
+    try{localStorage.setItem(key,saved)}catch{/* Keep the current selection in this tab. */}
+  }
+  renderTheme()
+  system.addEventListener('change',renderTheme)
+  return ()=>system.removeEventListener('change',renderTheme)
+}
+
+const salesHome=board=>board.ledger?(board.priorities?'priority':'activity'):'opportunities'
+
+export function mountSales(root,request,{section='sales',standalone=true}={}){
   let board,tab='opportunities',owner='',status='',search='',days=0,page=0,selected=null,disposed=false,saving=false
   const size=10
   const $=q=>root.querySelector(q)
@@ -33,20 +64,24 @@ export function mountSales(root,request){
   const identity=(id,product='')=>`<span class="identity"><b>${esc(customer(id))}</b><small>${esc([product,board.names?.[id]?'#'+id:''].filter(Boolean).join(' · '))}</small></span>`
   const avatar=id=>`<span class="agent"><i class="a${Number(id||0)%4}">${esc(id?name(id)[0]:'?')}</i>${esc(name(id))}</span>`
   root.className+=' salesdesk'
-  root.innerHTML=`<div class="saleswrap" data-initial="loading"><div class="mast"><b><em>◢</em> satis<span>.az</span></b><strong id="brand">Sales</strong><span id="mode"></span><button aria-label="Refresh sales" id="refresh">${icon('refresh')} Refresh</button></div>
-    <main><div id="areas"></div><header><div><small>SALES WORKSPACE</small><h1>Sales overview</h1></div>
+  root.innerHTML=`<div class="saleswrap" data-initial="loading"><div class="mast">
+    <button class="deskMenu" popovertarget="deskLinks" aria-label="Workspace menu" hidden><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg></button>
+    <div id="deskLinks" popover></div>
+    <b><em>◢</em> satis<span>.az</span></b><strong id="brand">Sales</strong><span id="mode"></span><button aria-label="Refresh sales" id="refresh">${icon('refresh')} Refresh</button></div>
+    <main><nav id="areas" aria-label="Sales views"></nav><header><div><h1>Follow-ups</h1><small id="queueLead"></small></div>
     <label>Period <select id="range"><option value="0">All records</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label></header>
     <div role="alert" id="error"></div><div id="stats"></div>
     <div class="salesSkeleton" role="status" aria-label="Loading sales">
       <div aria-hidden="true">${'<i></i>'.repeat(4)}</div>
       <section aria-hidden="true">${'<div><i></i><i></i><i></i></div>'.repeat(6)}</section>
     </div>
-    <section class="surface"><nav aria-label="Sales views"></nav>
-    <div class="filters"><label>${icon('search')}<input type="search" aria-label="Search" placeholder="Customer, ID, product or agent"></label>
+    <section class="surface">
+    <div class="filters"><div class="priorityFilters" hidden></div><label>${icon('search')}<input type="search" aria-label="Search" placeholder="Customer, ID, product or agent"></label>
       <select aria-label="Assigned to" id="owners"></select><select id="status" aria-label="Task status"></select></div>
     <div id="results" aria-live="polite"></div></section>
-    <footer><span>Internal review only. No messages are sent.</span><span id="stamp"></span></footer></main>
+    <footer><span id="policy"></span><span id="stamp"></span></footer></main>
     <dialog aria-labelledby="dealTitle"></dialog></div>`
+  const disposeTheme=mountTheme(root,$('#refresh'))
   const dialog=$('dialog')
   const outside=event=>{
     const bounds=dialog.getBoundingClientRect()
@@ -119,14 +154,10 @@ export function mountSales(root,request){
   }
   function operations(){
     if(tab==='inspector')return inspector()
-    if(tab==='visitors'){
-      $('#results').innerHTML='<div class="reports"><h2>Visitors</h2><p class="note">Latest recorded actions from the last 30 days. A visit alone does not create a follow-up task.</p>'+
-        (board.anonymous?.length?`<details class="guests"><summary>Anonymous widget visits · ${board.anonymous.length}</summary>${board.anonymous.map((pages,i)=>`<h3>Guest ${i+1}</h3>${pages.map(p=>`<div class="history">${esc(p.page)}<small>${date(p.at)}</small></div>`).join('')}`).join('')}</details>`:'')+
-        '<h3>Signed-in accounts</h3></div>'+
-        (board.visitors.map(v=>`<button class="deal" data-visitor="${esc(v.account)}">${identity(v.account)}
-          <span>${esc(v.page)}</span><span>${esc(v.action)}</span><span>${esc(products[v.product])}</span>
-          <span>${date(v.at)}</span>${icon('next')}</button>`).join('')||'<div class="empty">No recent visitors.</div>')
-      return
+    if(!board.sample&&['growth','automations'].includes(tab)){
+      const panel=document.createElement('div')
+      $('#results').replaceChildren(panel)
+      return mountOutreach(panel,request,tab,board.names||{})
     }
     const pending=board.reviews.filter(x=>x.decision!=='no_reply_needed')
     const preview=audience(board.rows,board.drafts,board.now)
@@ -164,7 +195,7 @@ export function mountSales(root,request){
     selected=board.reviews.find(x=>x.message===message)
     const r=selected
     internalForm('Conversation #'+r.conversation,`<p>Waiting since ${date(r.since)}</p>
-      ${board.sample?'':`<a href="./inbox?conversation=${r.conversation}">Open in Satis inbox</a>`}
+      ${standalone?'':`<a href="../inbox?conversation=${r.conversation}">Open in Satis inbox</a>`}
       <label>Reviewer<select name="reviewer" required>${options({'':'Select reviewer',...board.agents},r.reviewer||'')}</select></label>
       <label>Backup<select name="backup">${options({'':'No backup',...board.agents},r.backup||'')}</select></label>
       <label>Disposition<select name="decision">${options(decisions,r.decision)}</select></label>
@@ -193,41 +224,66 @@ export function mountSales(root,request){
     $('#brand').textContent=board.workspace
     $('#mode').textContent=board.sample?'Sample data':board.local?'Local Sayt data':board.manager?'Workspace':'My assignments'
     $('#stamp').textContent='Updated '+date(board.now)
-    const special=['review','growth','visitors','inspector'].includes(tab)
-    const home=board.ledger?'activity':'opportunities'
-    $('#areas').innerHTML=board.manager?Object.entries({[home]:'Sales',visitors:'Visitors',review:'Support review',growth:'Campaigns',...(board.inspectable?{inspector:'Aysel inspector'}:{})}).map(([key,text])=>
-      `<button data-tab="${key}" aria-pressed="${special?tab===key:key===home}">${text}</button>`).join(''):''
-    $('#stats').hidden=special
-    $('nav').hidden=special
+    const special=['review','growth','legacy','automations','inspector'].includes(tab)
+    const home=salesHome(board)
+    $('#policy').textContent=board.local||board.sample?'Local preview · No messages sent':'Standard expiry reminders are automatic. Other outreach needs owner approval.'
+    $('.deskMenu').hidden=!standalone||!board.manager
+    $('#deskLinks').innerHTML=standalone&&board.manager?`<button data-tab="${home}">Sales</button><button data-tab="review">Inbox · Support review</button><button data-tab="growth">${board.sample?'Campaign drafts':'Campaigns'}</button>${board.sample?'':'<button data-tab="automations">Automations</button>'}`:''
+    const views={[home]:'Sales',...(home!=='activity'&&board.visitors?{activity:'Activity'}:{})}
+    const more=Object.fromEntries(Object.entries(tabs).filter(([key])=>key!==home))
+    $('#areas').innerHTML=Object.entries(views).map(([key,label])=>
+      `<button data-tab="${key}" aria-pressed="${tab===key}">${label}</button>`).join('')+
+      `<select aria-label="More sales views"><option disabled ${Object.hasOwn(more,tab)?'':'selected'}>More</option>${options(more,tab)}</select>`+
+      (board.manager&&board.inspectable?`<button class="inspectorLink" data-tab="inspector" aria-pressed="${tab==='inspector'}">${icon('search')}Aysel inspector</button>`:'')
+    $('#areas select').onchange=e=>navigate(e.target.value)
+    $('.saleswrap').classList.toggle('queueView',tab==='priority')
+    $('#stats').hidden=special||tab==='priority'||tab==='activity'
+    $('.priorityFilters').hidden=tab!=='priority'
+    $('main>header h1').textContent=tab==='priority'?'Follow-ups':tab==='activity'?'Recent activity':tabs[tab]||'Sales overview'
+    $('#queueLead').textContent=tab==='activity'?'Visits, registrations and purchases':''
+    $('input[type=search]').placeholder=tab==='priority'?'Search':'Customer, ID, product or agent'
+    $('nav').hidden=section!=='sales'
     $('main>header').hidden=special
     $('.filters').hidden=special||tab==='reports'
     if(special)return operations()
+    const exceptions=board.priorities?.filter(item=>describe(item).review)
     const due=r.tasks.filter(x=>x.due<=board.now).length
     $('#stats').innerHTML=[
-      ['tasks','clock','Tasks due',due,r.tasks.length+' open tasks'],
+      exceptions?['priority','clock','Needs you',exceptions.length,'Support and exceptions']:['tasks','clock','Tasks due',due,r.tasks.length+' open tasks'],
       ['abandoned','bag','Abandoned',r.abandoned.length,'Inactive for at least 1 hour'],
-      ['renewals','refresh','Renewals to review',r.renewals.length-r.recovered.length,r.recovered.length+' renewed'],
+      ['renewals','refresh','Open renewals',r.renewals.length-r.recovered.length,r.recovered.length+' renewed'],
       ['reports','chart','Conversion',rate(r.won.length,r.fresh.length),r.won.length+' of '+r.fresh.length+' opportunities won']
     ].map(([view,symbol,label,value,hint])=>`<button data-tab="${view}"><span>${icon(symbol)} ${label}</span><b>${value}</b><small>${hint}</small></button>`).join('')
     const groups={opportunities:r.fresh,abandoned:r.abandoned,renewals:r.renewals,tasks:rows.filter(x=>x.status!=='closed')}
-    const views=board.ledger?{...(board.priorities?{priority:'Priorities'}:{}),activity:'Recent activity',...tabs}:tabs
-    $('nav').innerHTML=Object.entries(views).map(([k,v])=>`<button aria-pressed="${k===tab}" data-tab="${k}">${v} ${groups[k]?'<span>'+groups[k].length+'</span>':''}</button>`).join('')
     $('.filters').hidden=tab==='reports'
     $('#owners').hidden=tab==='activity'||tab==='priority'
     if(tab==='priority'){
       $('#status').setAttribute('aria-label','Follow-up priority')
-      $('#status').innerHTML=options(filters,status)
-      const items=rank(withActivity(board),status,days?board.now-days*86400:0)
+      const stats=board.approvalStats
+      const otherFilters=Object.fromEntries(Object.entries(filters).filter(([key])=>!['ready','review',''].includes(key)))
+      $('#status').innerHTML='<option disabled value="more">More filters</option>'+options(otherFilters,status)
+      if(!Object.hasOwn(otherFilters,status))$('#status').value='more'
+      const priorities=withActivity(board)
+      const cutoff=days?board.now-days*86400:0
+      const all=rank(priorities,'',cutoff)
+      const items=rank(priorities,status,cutoff)
         .filter(x=>searchable([customer(x.account),'#'+x.account,x.need,x.reason,x.title,name(x.owner),x.instruction].join(' ')).includes(searchable(search)))
       page=Math.max(0,Math.min(page,Math.ceil(items.length/size)-1))
-      const content=items.slice(page*size,page*size+size).map(x=>`<button class="deal priorityRow" ${x.deal?'data-id="'+x.deal+'"':'data-visitor="'+esc(x.account)+'"'}>
-        <span>${identity(x.account,name(x.owner))}<small>${x.activity?esc(x.activity)+' · '+date(x.at):'No customer activity recorded'}</small></span>
-        <span><b>${esc(x.need)}</b><small>${esc(x.reason)}${x.expires?' · '+expiryDate(x.expires):''}</small></span>
-        <span class="intent">${esc(x.likelihood)}<small>${x.analysis?'AI estimate':'Evidence only'}</small></span>
-        <span><b>${esc(x.title)}</b><small>${esc(x.instruction)}</small></span>${icon('next')}</button>`).join('')
-      $('#results').innerHTML=`<div class="notice"><b>${items.filter(x=>x.review).length} to review</b> · ${items.length} accounts · ${items.filter(x=>x.analysis).length} AI assessments<br><small>Activity in your local time · Expiry dates in Baku time</small></div>
-        <div class="cols priorityRow"><span>Customer</span><span>Likely need & evidence</span><span>Buying intent</span><span>Next step</span></div>
-        ${content||'<div class="empty">No matching customers.</div>'}${pagination(items.length)}`
+      const content=items.slice(page*size,page*size+size).map(x=>{
+        const timing=queueTiming(x,board.now)
+        const action=x.ready?'View draft':x.title
+        const service=x.need==='Unclear'?products[x.product]||'Sayt.az':x.need
+        return `<button class="deal priorityRow" ${x.deal?'data-id="'+x.deal+'"':'data-visitor="'+esc(x.account)+'"'}>
+          <span class="queueName" data-initials="${esc(board.names?.[x.account]?.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase('az')||'#')}" title="${esc(customer(x.account))} · #${esc(x.account)}">${esc(customer(x.account))}</span>
+          <span class="queueService">${icon(x.product)}${esc(service)}</span>
+          <span class="queueTiming" data-tone="${timing.tone}" title="${esc(timing.hint)}">${esc(timing.label)}</span>
+          <span class="queueAction" data-status="${x.ready?'draft':x.review?'attention':'quiet'}">${esc(action)}${icon('next')}</span>
+        </button>`
+      }).join('')
+      $('.priorityFilters').innerHTML=[['ready','Awaiting approval',all.filter(x=>x.ready).length],['review','Needs you',all.filter(x=>x.review).length],['','All accounts',all.length]].map(([key,label,count])=>`<button data-queue="${key}" aria-pressed="${status===key}">${label} <b>${count}</b></button>`).join('')
+      $('#results').innerHTML=`<div class="cols priorityRow"><span>Customer</span><span>Service</span><span>Expiry or activity · Baku</span><span>Next step</span></div>
+        ${content||'<div class="empty">'+(status==='ready'&&!search?'No messages awaiting approval.':status==='review'&&!search?'No exceptions need your attention.':'No matching customers.')+'</div>'}${pagination(items.length)}
+        ${stats&&status==='ready'?`<details class="approvalHistory"><summary>Approval history · 30 days</summary><p>${Number(stats.approved)} approved · ${Number(stats.skipped)} skipped · ${Number(stats.accepted)} accepted for sending · ${Number(stats.uncertain)} awaiting confirmation</p></details>`:''}`
       return
     }
     $('#status').setAttribute('aria-label',tab==='activity'?'Activity type':'Task status')
@@ -236,11 +292,13 @@ export function mountSales(root,request){
       const items=activityFeed(board,days).filter(x=>(!status||x.event===status)&&
         searchable([customer(x.account),'#'+x.account,products[x.product],x.event,x.page].join(' ')).includes(searchable(search)))
       page=Math.max(0,Math.min(page,Math.ceil(items.length/size)-1))
-      const content=items.slice(page*size,page*size+size).map(x=>`<button class="deal feed" ${x.deal?'data-id="'+x.deal+'"':'data-visitor="'+esc(x.account)+'"'}>
+      const content=items.slice(page*size,page*size+size).map(x=>`<button class="deal feed" ${x.event!=='Visited'&&x.deal?'data-id="'+x.deal+'"':'data-visitor="'+esc(x.account)+'"'}>
         <span class="product"><i>${icon(x.product)}</i>${identity(x.account,products[x.product])}</span>
-        <span><span class="pill ${x.cents?'won':'open'}">${esc(x.event)}</span>${x.page?'<small>'+esc(x.page)+'</small>':''}</span>
+        <span><span class="pill ${x.cents?'won':'open'}">${esc(x.event)}</span>${x.page?'<small>'+esc([x.page,x.action!=='page'&&x.action].filter(Boolean).join(' · '))+'</small>':''}</span>
         <span>${date(x.at)}</span><b>${x.cents?money({[x.currency]:x.cents}):''}</b>${icon('next')}</button>`).join('')
-      $('#results').innerHTML=`<div class="cols feed"><span>Customer</span><span>Activity</span><span>When</span><span>Amount</span></div>
+      const guests=(board.anonymous||[]).map(pages=>pages.filter(p=>(!days||p.at>=board.now-days*86400)&&searchable(p.page).includes(searchable(search)))).filter(pages=>pages.length)
+      const anonymous=guests.length&&(!status||status==='Visited')?`<details class="guests"><summary>Anonymous visits · ${guests.length} guests</summary>${guests.map((pages,i)=>`<h3>Guest ${i+1}</h3>${pages.map(p=>`<div class="history">${esc(p.page)}<small>${date(p.at)}</small></div>`).join('')}`).join('')}</details>`:''
+      $('#results').innerHTML=`${anonymous}<div class="cols feed"><span>Customer</span><span>Activity</span><span>When</span><span>Amount</span></div>
         ${content||'<div class="empty">No matching activity recorded.</div>'}${pagination(items.length)}`
       return
     }
@@ -286,9 +344,9 @@ export function mountSales(root,request){
     const item=priorityFor(account)
     if(!item||(deal&&item.deal!==deal.id))return ''
     const info=describe(item)
-    const renewals=item.facts?.recentOrders?.filter(v=>v===item.product+':renew').length||0
+    const renewals=item.decision?.renewals??item.facts?.recentOrders?.filter(v=>v===item.product+':renew').length??0
     const expiry=item.expires&&['lapsed','expiring'].includes(item.stage)
-    const step={renewal:'Check payment and confirm renewal.',checkout:'Check payment before offering help.',verify:'Check the service and latest payment.',support:'Resolve the open issue first.',hold:'Do not contact.',complete:'Paid. No follow-up needed.',done:'Follow-up complete.',browse:'Observe only.',wait:'Wait for the next scheduled step.',interest:'Confirm what the customer needs.'}[item.state]||info.title
+    const step=info.title+' · '+info.instruction
     const intent={high:'High',medium:'Medium',low:'Low',unclear:'Unclear'}[info.likelihood]||'Unscored'
     return `<section class="priorityBrief">
       <div class="briefMetrics">
@@ -297,10 +355,11 @@ export function mountSales(root,request){
         ${renewals?`<div><small>Past renewals</small><b>${renewals}</b></div>`:''}
       </div>
       <div class="briefStep">${icon('next')}<strong>${esc(step)}</strong></div>
+      ${item.decision?.lastRenewal?`<small>Last renewal for this service · ${expiryDate(item.decision.lastRenewal)}${item.decision.months?' · '+Number(item.decision.months)+' mo':''}</small>`:''}
       <details><summary>Why this recommendation?</summary>
         <p>${esc(item.analysis?.why||info.reason)}</p>
         <ul>${evidenceLines(item.facts).map(line=>`<li>${esc(line)}</li>`).join('')}</ul>
-        <p>${esc(info.instruction)}</p>
+        ${item.decision?.topUpAfterRenewal===false?'<p>No later top-up in the last 90 days.</p>':''}
         <small>${item.analysis?'AI estimate':'Evidence only'}${item.checked?' · Checked '+date(item.checked):''}</small>
       </details></section>`
   }
@@ -365,6 +424,7 @@ export function mountSales(root,request){
       if(disposed)return
       if([401,403].includes(response.status)){
         disposed=true
+        disposeTheme()
         clearInterval(timer)
         root.textContent='Sales workspace access unavailable. Sign in again.'
         return
@@ -373,7 +433,14 @@ export function mountSales(root,request){
       const result=await response.json()
       if(disposed)return
       if(!Array.isArray(result.rows))throw new Error('Invalid sales response')
-      if(!board&&result.ledger)tab=result.priorities?'priority':'activity'
+      if(!board&&result.ledger){
+        tab=salesHome(result)
+        if(result.priorities)status=result.canApprove?'ready':'review'
+      }
+      if(section!=='sales'){
+        if(!result.manager||!['review','growth','automations'].includes(section))throw new Error('Workspace access required.')
+        if(tab!=='legacy')tab=section
+      }
       board=result
       if(change)dialog.close()
       draw()
@@ -386,11 +453,19 @@ export function mountSales(root,request){
       if(!disposed){$('#refresh').disabled=false;if(dialog.querySelector('.save'))dialog.querySelector('.save').disabled=false}
     }
   }
+  function navigate(next,dueOnly=false){
+    tab=next
+    page=0;owner='';search=''
+    status=tab==='priority'?(board.canApprove&&!dueOnly?'ready':'review'):tab==='tasks'&&dueOnly?'due':''
+    $('input[type=search]').value=''
+    draw()
+  }
   const click=e=>{
     const btn=e.target.closest('button')
     if(!btn)return
     const d=btn.dataset
     if(btn.id==='refresh')return load()
+    if(d.queue!==undefined){status=d.queue;page=0;draw();return}
     if(d.close!==undefined)return dialog.close()
     if(d.turn)return inspectTurn(d.turn)
     if(d.flag)return inspectTurn(selected.id,d.flag==='on')
@@ -404,8 +479,8 @@ export function mountSales(root,request){
     if(d.review)return review(+d.review)
     if(d.create||d.draft!==undefined)return draft(d.create?-1:+d.draft)
     if(d.tab){
-      tab=d.tab;page=0;owner='';status=btn.closest('#stats')&&tab==='tasks'?'due':'';search='';$('input[type=search]').value=''
-      draw()
+      if(btn.closest('#deskLinks'))$('#deskLinks').hidePopover()
+      navigate(d.tab,!!btn.closest('#stats'))
     }
     if(d.page){page+=Number(d.page);draw()}
   }
@@ -428,8 +503,20 @@ export function mountSales(root,request){
     load({version:selected.version,owner:Number(f.owner.value)||null,status:f.status.value,nextAction:f.nextAction.value,
       outcome:f.outcome.value,due:Math.floor(new Date(f.due.value).getTime()/1000)})
   }
+  dialog.addEventListener('sales-decision',event=>{
+    const item=board.priorities?.find(x=>x.deal===event.detail.deal)
+    if(item){
+      item.approval=event.detail.result
+      const stats=board.approvalStats
+      if(stats){
+        if(item.approval==='skipped')stats.skipped++
+        else if(item.approval==='accepted'){stats.approved++;stats.accepted++}
+      }
+      draw()
+    }
+  })
   dialog.onclose=()=>{if(!dialog.open){selected=null;dialog.replaceChildren()}}
   load()
-  const timer=setInterval(()=>{if(!document.hidden&&!dialog.open)load()},60000)
-  return ()=>{disposed=true;clearInterval(timer);root.removeEventListener('click',click);root.replaceChildren()}
+  const timer=setInterval(()=>{if(!document.hidden&&!dialog.open&&!root.querySelector('.journeys dialog[open]'))load()},60000)
+  return ()=>{disposed=true;disposeTheme();clearInterval(timer);root.removeEventListener('click',click);root.replaceChildren()}
 }

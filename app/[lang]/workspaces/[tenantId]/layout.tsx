@@ -19,6 +19,8 @@ import {
   ChevronRight,
   LayoutDashboard,
   TrendingUp,
+  Megaphone,
+  ClipboardList,
   Menu,
   X,
   Loader2,
@@ -126,12 +128,31 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       label: t('ws.nav.inbox'),
       icon: Inbox,
       href: `${basePath}/inbox`,
+      exact: true,
       badge: undefined, // Could show unread count
+    },
+    {
+      label: lang === 'az' ? 'Cavab gözləyənlər' : lang === 'ru' ? 'Ждут ответа' : 'Awaiting reply',
+      icon: ClipboardList,
+      href: `${basePath}/inbox/review`,
+      adminOnly: true,
     },
     {
       label: lang === 'az' ? 'Satış' : lang === 'ru' ? 'Продажи' : 'Sales',
       icon: TrendingUp,
       href: `${basePath}/sales`,
+    },
+    {
+      label: lang === 'az' ? 'Kampaniyalar' : lang === 'ru' ? 'Кампании' : 'Campaigns',
+      icon: Megaphone,
+      href: `${basePath}/campaigns`,
+      adminOnly: true,
+    },
+    {
+      label: lang === 'az' ? 'Avtomatlaşdırma' : lang === 'ru' ? 'Автоматизация' : 'Automations',
+      icon: TrendingUp,
+      href: `${basePath}/automations`,
+      adminOnly: true,
     },
     {
       label: t('ws.nav.aysel'),
@@ -197,7 +218,7 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
 
   // Filter nav items based on role
   const visibleNavItems = navItems.filter(item => {
-    if (item.href === `${basePath}/sales` && process.env.NODE_ENV === 'production' &&
+    if (['sales','inbox/review','campaigns','automations'].some(path=>item.href===`${basePath}/${path}`) && process.env.NODE_ENV === 'production' &&
         String(tenantId) !== process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID) return false;
     if ('adminOnly' in item && item.adminOnly && !isAdminOrOwner) {
       return false;

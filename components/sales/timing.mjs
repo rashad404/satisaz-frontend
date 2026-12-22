@@ -5,6 +5,20 @@ export function expiryDate(seconds){
   return seconds>0&&Number.isFinite(new Date(seconds*1000).getTime())?expiryFormat.format(seconds*1000):''
 }
 
+export function queueTiming(item,now){
+  if(item.expires&&['expiring','lapsed'].includes(item.stage)&&item.decision?.code!=='extended'){
+    const date=expiryDate(item.expires)
+    const day=expiryDate(now)
+    const tomorrow=expiryDate(now+86400)
+    const expired=item.expires<=now
+    const label=date===day?'Today':date===tomorrow?'Tomorrow':date
+    return {label:expired?(date===day?'Expired today':'Expired '+date):label,
+      hint:'Expiry · '+date+' (Baku)',tone:expired?'past':item.expires-now<=3*86400?'soon':'normal'}
+  }
+  if(item.activity&&item.at)return {label:item.activity+' · '+expiryDate(item.at),hint:'Last activity (Baku)',tone:'normal'}
+  return {label:'',hint:'No customer activity recorded',tone:'normal'}
+}
+
 // Renewal imports and task edits can change deal.last without a customer doing anything.
 export function withActivity(board){
   const latest=new Map()

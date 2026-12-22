@@ -1,6 +1,6 @@
 export const actionable=r=>['open','working'].includes(r.status)
 export function activityFeed(board,days=0){
-  const feed=board.ledger.map(x=>({...x,at:x.paid,event:x.kind==='renewal'?'Renewed':'Purchased'}))
+  const feed=(board.ledger||[]).map(x=>({...x,at:x.paid,event:x.kind==='renewal'?'Renewed':'Purchased'}))
   for(const r of board.rows){
     for(const h of r.history){
       if(!['checkout','signup','interest'].includes(h.event))continue

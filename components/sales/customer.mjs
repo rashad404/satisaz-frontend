@@ -1,5 +1,5 @@
 import {expiryDate} from './timing.mjs'
-import {contactDrafts,contactLink,dialNumber} from './contact.mjs'
+import {contactDrafts,whatsappLink,dialNumber} from './contact.mjs'
 
 export const actions={review:'Review needs',payment:'Check payment',call:'Call',whatsapp:'WhatsApp',email:'Email',support:'Technical help'}
 export const outcomes={none:'No new outcome',reached:'Reached customer',no_answer:'No answer',later:'Requested a callback',declined:'Not interested',support:'Needs support',optout:'Do not contact'}
@@ -66,6 +66,7 @@ export function showCustomer(box,data,deal,sample,request){
   if(!p||String(p.account)!==String(deal.account)){box.textContent='No verified Sayt profile available.';return}
   const device=p.visits[0]
   const phone=dialNumber(p.phone)
+  const sms=/^\+994\d{9}$/.test(phone)
   const email=/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(p.email||'')
   const priority=data.priority
   const paused=priority&&(!priority.facts||priority.deal!==deal.id||!['checkout','renewal','interest'].includes(priority.state))
@@ -85,21 +86,25 @@ export function showCustomer(box,data,deal,sample,request){
   const drafts=!held&&message?contactDrafts(deal,p,message):null
   const renewal=['expiring','lapsed'].includes(deal.stage)
   const unmatched=renewal&&drafts&&!drafts.target
-  const first=email?'email':'whatsapp'
+  const first=data.recommendedChannel||(email?'email':phone?'whatsapp':'call')
   box.innerHTML=`<section class="client">
     <header><b>${esc(p.name||'Sayt account')}</b>${p.balance!=null?`<span>Balance <strong>${esc(Number(p.balance).toFixed(2))} ${esc(p.currency)}</strong></span>`:''}</header>
     ${links?external(links.user,'Open customer in Sayt.az admin'):sample?'':'<small>Live admin link unavailable for this local record.</small>'}
     <dl>${row('Phone',p.phone)}${row('Email',p.email)}${row('Profile location',addr(p))}${row('Registered',p.registered?.slice(0,10))}</dl>
     <small>${sample?'Sample profile':'Sayt snapshot'} · ${date(p.asOf)}</small>
     ${drafts&&!unmatched?`<details class="contact" open><summary>Contact options</summary>
-      <div class="channels">${['email','whatsapp','call'].map(k=>`<button type="button" data-channel="${k}" aria-pressed="${k===first}" ${(k==='email'?email:phone)?'':'disabled'}>${actions[k]}</button>`).join('')}</div>
-      ${!phone?'<small>Call and WhatsApp need a phone number with a country code.</small>':''}
+      <div class="channels">${['email','sms','whatsapp','call'].map(k=>`<button type="button" data-channel="${k}">${k==='sms'?'SMS':actions[k]}</button>`).join('')}</div>
+      ${!sms?'<small>SMS needs an Azerbaijani number starting with +994.</small>':''}
+      ${!phone?'<small>WhatsApp needs a phone number with a country code.</small>':''}
       ${!email?'<small>No valid email address on file.</small>':''}
       <label data-subject>Subject<input type="text" maxlength="160" value="${esc(drafts.subject)}"></label>
       <label><span data-label></span><textarea aria-label="Suggested message" maxlength="1200"></textarea></label>
       ${sample?'<small>Preview only. Calls and messages are disabled.</small>':''}
-      <button type="button" data-prepare></button>
-      <small role="status"></small></details>`:unmatched?'<small>Check the service and expiry in Sayt before contacting this customer.</small>':'<small>Outreach paused for this opportunity.</small>'}
+      <small data-recipient></small>
+      <div class="approvalActions"><button type="button" data-contact-action></button>
+      <button type="button" data-skip>Skip this follow-up</button></div>
+      <small role="status"></small></details>`:unmatched?'<small>Check the service and expiry in Sayt before contacting this customer.</small>':deal.stage==='expiring'&&['ready','monitor'].includes(priority?.decision?.code)?'<small>Automatic expiry reminders · No approval needed.</small>':'<small>Outreach paused for this opportunity.</small>'}
+    ${data.contactHistory?.length?`<details><summary>Contact history · ${data.contactHistory.length}</summary>${data.contactHistory.map(x=>`<div class="history">${esc(x.channel==='sms'?'SMS':'Email')} · ${esc(x.state)}<small>${esc(x.source==='alert'?'Alert':'Satis')} · ${date(x.at)}</small></div>`).join('')}</details>`:''}
     <details open><summary>Pages & actions · ${p.visits.length}</summary>
       ${device?`<dl>${row('Browser',device.browser)}${row('Device',[device.device,device.os].filter(Boolean).join(' · '))}${row('Language',device.locale)}
         ${'ip' in device?row('Last IP',device.ip):''}</dl>
@@ -114,51 +119,107 @@ export function showCustomer(box,data,deal,sample,request){
   const status=box.querySelector('[role=status]')
   const text=box.querySelector('textarea')
   const subject=box.querySelector('[data-subject] input')
-  const btn=box.querySelector('[data-prepare]')
-  let channel=first,revision=0
-  function clear(){revision++;status.replaceChildren()}
+  const btn=box.querySelector('[data-contact-action]')
+  const skip=box.querySelector('[data-skip]')
+  const recipient=box.querySelector('[data-recipient]')
+  let skipped=false
+  let channel=first,busy=false
+  const results={...data.deliveries}
+  const messages={
+    skipped:'Skipped. Nothing was sent.',
+    preview:'Local preview only. Nothing was sent.',
+    accepted:'Accepted for sending. Delivery is not yet confirmed.',
+    balance:'Insufficient sending balance. No message sent.',
+    rejected:'The request was rejected. Check the sender and channel settings.',
+    conflict:'This opportunity changed or a message was already requested. Refresh before retrying.',
+    unknown:'Delivery could not be confirmed. Check message history before retrying.',
+    pending:'A send is already in progress. Check message history.'
+  }
+  function render(){
+    const mode=data.channels?.[channel]
+    const record=results[channel]
+    const locked=record&&(record.status==='pending'||record.status==='unknown'||(record.status==='accepted'&&record.at>Date.now()/1000-86400))
+    const delivery=channel==='sms'||channel==='email'
+    const valid=channel==='sms'?sms:channel==='email'?email:phone
+    const available=sample||!delivery||(['preview','live'].includes(mode)&&data.contactKey&&data.canApprove)
+    for(const button of group.children){
+      const key=button.dataset.channel
+      button.setAttribute('aria-pressed',String(key===channel))
+      button.disabled=busy||(key==='email'?!email:key==='sms'?!sms:key==='whatsapp'?!phone:false)
+    }
+    text.readOnly=subject.readOnly=busy
+    recipient.textContent=delivery?(channel===data.recommendedChannel?'Suggested · ':'')+'To '+(channel==='email'?p.email:phone):''
+    btn.hidden=channel==='call'||skipped||(!sample&&!data.canApprove)
+    skip.hidden=sample||skipped||!delivery||!data.canApprove||!available||!!locked
+    skip.disabled=busy
+    btn.textContent=busy?(delivery?(mode==='preview'?'Checking…':'Sending…'):'Opening…'):channel==='whatsapp'?'Open WhatsApp':
+      (mode==='preview'?'Test approval · ':'Approve & send ')+(channel==='sms'?'SMS':'email')
+    btn.disabled=busy||!available||!valid||!!locked
+    if(sample)status.textContent=(channel==='sms'?'SMS':actions[channel])+' preview only. Nothing was sent.'
+    else if(skipped)status.textContent=messages.skipped
+    else if(!data.canApprove&&channel!=='call')status.textContent='Only the workspace owner can approve outreach.'
+    else if(!available)status.textContent='Sending is disabled for this channel.'
+    else if(locked)status.textContent=messages[record.status]
+    else if(mode==='preview')status.textContent='Test mode. Nothing will be sent.'
+    else status.textContent=''
+  }
   function choose(next){
-    clear()
     channel=next
-    for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.channel===channel))
     box.querySelector('[data-subject]').hidden=channel!=='email'
-    box.querySelector('[data-label]').textContent={email:'Email body',whatsapp:'WhatsApp message',call:'Call guide'}[channel]
+    box.querySelector('[data-label]').textContent={email:'Email body',sms:'SMS message',whatsapp:'WhatsApp message',call:'Call guide'}[channel]
     text.rows=channel==='email'?10:4
+    text.maxLength=channel==='sms'?1000:1200
     text.value=drafts[channel]
-    btn.textContent={email:'Prepare email',whatsapp:'Prepare WhatsApp',call:'Prepare call'}[channel]
-    btn.disabled=!(channel==='email'?email:phone)
-    if(sample)status.textContent=actions[channel]+' preview only. Nothing was sent.'
+    render()
   }
   choose(first)
   group.onclick=e=>{
     const next=e.target.dataset.channel
-    if(!['email','whatsapp','call'].includes(next)||e.target.disabled)return
+    if(busy||!['email','sms','whatsapp','call'].includes(next)||e.target.disabled)return
     drafts[channel]=text.value
     choose(next)
   }
-  subject.oninput=text.oninput=clear
-  btn.onclick=async()=>{
-    if(sample){status.textContent=actions[channel]+' preview only. Nothing was sent.';return}
-    if(channel!=='call'&&!text.value.trim()||channel==='email'&&!subject.value.trim()){status.textContent='Complete the draft first.';return}
-    clear()
-    const turn=revision
-    btn.disabled=true
+  btn.onclick=()=>decide('approve')
+  skip.onclick=()=>decide('skip')
+  async function decide(decision){
+    if(busy||btn.disabled||btn.hidden||channel==='call'||sample||!data.canApprove||skipped)return
+    if(!text.value.trim()||channel==='email'&&!subject.value.trim()){status.textContent='Complete the draft first.';return}
+    busy=true
+    render()
+    if(decision==='skip')btn.textContent='Skipping…'
+    let result='unknown'
     try{
-      const fresh=await request('/'+deal.id+'/customer',{method:'GET'})
-      if(!fresh.ok)throw Error()
-      const current=await fresh.json()
-      if(turn!==revision||!box.isConnected||!box.closest('dialog')?.open)return
-      if(current.held||current.version!==deal.version||current.profile?.email!==p.email||current.profile?.phone!==p.phone||
-        String(current.profile?.account)!==String(deal.account))throw Error()
-      if(renewal&&(contactDrafts(deal,current.profile,message).target!==drafts.target||
-          (deal.stage==='expiring'&&deal.expires<=Date.now()/1000)))throw Error()
-      const url=contactLink(channel,p.email,phone,subject.value,text.value)
-      const link=document.createElement('a')
-      link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open '+actions[channel]
-      status.replaceChildren(link)
-      link.onclick=()=>setTimeout(()=>status.replaceChildren(),0)
-      setTimeout(()=>link.remove(),20000)
-    }catch{if(turn===revision)status.textContent='Could not verify this opportunity. Refresh before contact.'}
-    finally{btn.disabled=false}
+      if(channel==='whatsapp'){
+        const fresh=await request('/'+deal.id+'/customer',{method:'GET'})
+        if(!fresh.ok)throw Error()
+        const current=await fresh.json()
+        if(!box.isConnected||!box.closest('dialog')?.open)return
+        if(current.held||current.version!==deal.version||current.profile?.phone!==p.phone||
+          String(current.profile?.account)!==String(deal.account))throw Error()
+        if(renewal&&(contactDrafts(deal,current.profile,message).target!==drafts.target||
+            (deal.stage==='expiring'&&deal.expires<=Date.now()/1000)))throw Error()
+        location.assign(whatsappLink(phone,text.value))
+        result=''
+      }else{
+        const response=await request('/'+deal.id+'/send',{method:'POST',body:JSON.stringify({
+          decision,requestId:crypto.randomUUID(),channel,mode:data.channels[channel],contactKey:data.contactKey,
+          version:deal.version,body:text.value.trim(),...(channel==='email'?{subject:subject.value.trim()}:{})
+        })})
+        if(response.ok){
+          const json=await response.json()
+          if(Object.hasOwn(messages,json.status))result=json.status
+        }else if(response.status===409)result='conflict'
+        else if([401,403,404,422,429].includes(response.status))result='rejected'
+      }
+    }catch{result=channel==='whatsapp'?'conflict':'unknown'}
+    finally{
+      busy=false
+      if(result==='skipped')skipped=true
+      if(channel!=='whatsapp')results[channel]={status:result,at:Date.now()/1000}
+      if(['accepted','skipped','pending','unknown'].includes(result)&&channel!=='whatsapp')
+        box.dispatchEvent(new CustomEvent('sales-decision',{bubbles:true,detail:{deal:deal.id,result}}))
+      render()
+      if(result)status.textContent=messages[result]
+    }
   }
 }
