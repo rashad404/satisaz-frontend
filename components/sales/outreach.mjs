@@ -7,9 +7,12 @@ const options=list=>Object.entries(list).map(([key,label])=>'<option value="'+ke
 const channel={sms:'SMS',email:'Email',call:'Call',whatsapp:'WhatsApp'}
 const ids=value=>value.trim().split(/[\s,;]+/).filter(Boolean)
 
-export async function mountOutreach(root,request,tab,names){
+export async function mountOutreach(root,request,tab,names={},deals=[],legacyCount=0){
   const auto=tab==='automations'
-  let data,busy=false
+  let data,busy=false,view=auto?'previews':'plans',page=0
+  const account=id=>names[id]||'Account #'+id
+  const byDeal=new Map(deals.map(deal=>[deal.id,deal]))
+  let displayed=[]
   root.className='journeys'
   root.innerHTML='<p role="status">Loading…</p>'
   const api=async payload=>{
@@ -18,41 +21,118 @@ export async function mountOutreach(root,request,tab,names){
     if(!result||!response.ok)throw Error(response.status===422&&result?.message||'Unable to load changes. Refresh and try again.')
     return result
   }
+  const icons={
+    domain:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
+    hosting:'M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1',
+    mail:'M2 5h20v14H2zM2 5l10 8L22 5',
+    repeat:'M3 11a9 9 0 0 1 15-6l3 3m0-5v5h-5M21 13A9 9 0 0 1 6 19l-3-3m0 5v-5h5',
+    arrow:'M9 6l6 6-6 6',plus:'M12 5v14M5 12h14'
+  }
+  const glyph=key=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]}"/></svg>`
+  const states={
+    shadow:['Not sent','This was a simulation. No message was submitted.'],
+    previewed:['Not sent','Approval was tested without sending.'],
+    skipped:['Skipped','No message was sent.'],cancelled:['Cancelled','No message was sent.'],
+    suppressed:['Not sent','The account was no longer eligible.'],
+    pending:['Unconfirmed','A request is pending. Check its outcome before retrying.'],
+    accepted:['Accepted','The provider accepted the request. Delivery is unconfirmed.'],
+    sent:['Sent','Sent by the provider. Delivery is unconfirmed.'],
+    delivered:['Delivered','Delivery was confirmed.'],failed:['Failed','The attempt failed.'],
+    replied:['Replied','A reply was recorded.'],unknown:['Unknown','Delivery could not be verified.']
+  }
+  const campaignText=p=>p.channels.map(k=>`<div class="messageSample"><small>${channel[k]}</small>${k==='email'?'<strong>'+h(p.subject)+'</strong>':''}<p>${h(k==='email'?p.body:p.sms)}</p></div>`).join('')
+  const planFor=x=>data.plans.find(p=>p.id===x.plan)?.definition
+  const service=x=>x.product||byDeal.get(x.deal)?.product
+  const sampleCopy=(key,day)=>{
+    const subject=(key==='hosting'?'example.az üçün hostinqin':'example.az domeninin')+' müddəti '+day+' günə bitir'
+    const body='Salam! '+subject+'. Sayt.az hesabınıza daxil olub müddəti uzada bilərsiniz.'
+    return {channels:['email','sms'],subject,body,sms:body}
+  }
+  const status=x=>states[x.state]||states.unknown
+  const badge=(label,tone='')=>`<span class="journeyStatus ${h(tone)}">${h(label)}</span>`
+  const empty=(title,detail)=>`<div class="journeyEmpty"><strong>${h(title)}</strong><small>${h(detail)}</small></div>`
   function render(){
     const {plans,owner,offsets,pending,history,recent}=data
-    const account=id=>names[id]||'Account #'+id
-    const rules=Object.entries(offsets).map(([key,days])=>line(types[key]+' expiry',days.join(' and ')+' days before · Email + SMS','<b>Automatic</b>')).join('')
-    const campaigns=plans.map(({definition:p,status,id})=>{
-      const actions=button('Copy', 'copy',id)+(owner&&status!=='cancelled'?
-        button(status==='scheduled'?'Pause':status==='paused'?'Resume':'Schedule',status==='scheduled'?'paused':'scheduled',id)+button('Cancel','cancelled',id):'')
-      return line(p.title,status+' · '+p.channels.map(k=>channel[k]).join(' + ')+' · '+p.schedule+' · '+p.start.replace('T',' '),actions)
-    }).join('')
-    const queue=pending.filter(x=>auto?x.kind!=='campaign':x.kind==='campaign')
-    const pendingRows=queue.map(x=>{
-      const p=plans.find(y=>y.id===x.plan)?.definition
-      return line(account(x.account),channel[x.channel]+' · '+(p?.title||x.kind)+' · '+date(x.due),button('View', 'view',x.id))
-    }).join('')
-    const log=[...history,...recent.map(x=>({...x,at:x.updated,source:x.kind}))].sort((a,b)=>b.at-a.at)
-    root.innerHTML='<div class="journeyRow"><h2>'+(auto?'Automations':'Campaigns')+'</h2>'+
-      (auto?(owner?button('Run preview','simulate'):''):button('+ New campaign','create'))+'</div>'+
-      '<small>Baku time · Satis preview. No messages sent from here.</small>'+
-      (auto?'<small>'+(data.alertCheck?'Alert checked '+date(data.alertCheck.checked)+(data.alertCheck.clear?' · Rules paused and queue clear':' · Changeover blocked'):'Alert history not connected yet')+'</small>':'')+
-      (auto?'<h3>Expiry reminders · 10:00</h3>'+rules+
-        '<small>Each channel runs independently when contact details are valid. A renewal stops reminders.</small>'+
-        '<h3>Follow-ups</h3>'+line('After expiry','Day 2 · WhatsApp draft. Day 5 · Suggest a call to Idrak for valuable customers who haven’t replied.')+
-        line('New registration','45 min · Offer help. 24 h · Email. 48 h · Suggest a call for strong interest.')+
-        line('Unfinished checkout','After 30 min · Email if the order is still unpaid.') :
-        (campaigns||line('No campaigns yet','Choose an audience, write a message and set a schedule.'))+
-        '<small>Schedules prepare messages for individual approval.</small><button data-tab="legacy">Earlier drafts</button>')+
-      '<h3>Awaiting approval · '+queue.length+'</h3>'+pendingRows+
-      '<details><summary>Recent activity · '+log.length+'</summary>'+log.map(x=>line(account(x.account),date(x.at)+' · '+x.source+' · '+channel[x.channel],'<b>'+h(x.state==='shadow'?'Preview':x.state)+'</b>')).join('')+'</details>'+
-      '<p role="alert"></p><dialog aria-label="Campaign details"></dialog>'
+    const seen=new Set()
+    const previews=recent.filter(x=>{
+      if(x.state!=='shadow'||x.kind!=='expiry')return false
+      const key=[x.account,x.deal??x.id,x.channel,x.due].join('|')
+      if(seen.has(key))return false
+      seen.add(key)
+      return true
+    })
+    const groups=auto?{
+      previews:['Unsent previews',previews],
+      satis:['Satis deliveries',history.filter(x=>x.source==='satis')],
+      alert:['Alert history',history.filter(x=>x.source==='alert')],
+      queue:['Approvals',pending.filter(x=>x.kind!=='campaign')]
+    }:{
+      plans:['Campaigns',plans],
+      queue:['Approvals',pending.filter(x=>x.kind==='campaign')],
+      reviews:['Decisions',recent.filter(x=>x.kind==='campaign'&&x.state!=='pending')]
+    }
+    const items=groups[view][1]
+    page=Math.max(0,Math.min(page,Math.ceil(items.length/10)-1))
+    displayed=items.slice(page*10,page*10+10)
+    const tabs=Object.entries(groups).map(([key,[name,list]])=>
+      `<button data-cmd="show" data-view="${key}" aria-pressed="${view===key}">${name} <span>${list.length}</span></button>`).join('')
+    const rules=Object.entries(offsets).map(([key,days],i)=>`
+      <article class="journeyRule">
+        <div class="ruleName"><i>${glyph(key)}</i><div><strong>${types[key]} renewal</strong><small>Email and SMS</small></div></div>
+        <div class="journeyTrack">${days.map(day=>`<span>${day} ${day===1?'day':'days'} before</span>`).join('')}<span>Expiry</span></div>
+        ${button('Preview message','rule',i)}
+      </article>`).join('')
+    const plansHtml=(view==='plans'?displayed:[]).map(({definition:p,status,id})=>{
+      const audience=[p.has&&types[p.has]+' customers',p.lacks&&'Without '+types[p.lacks],p.include?.length&&p.include.length+' selected'].filter(Boolean).join(' · ')||'All eligible accounts'
+      return `<article class="journeyPlan"><div class="ruleName"><i>${glyph(p.schedule==='once'?'mail':'repeat')}</i>
+        <div><strong>${h(p.title)}</strong><small>${h(audience)}</small></div></div>
+        <div>${h(p.channels.map(k=>channel[k]).join(' + '))}<small>${h(p.schedule)} · ${h(p.start.replace('T',' '))}</small></div>
+        ${badge({draft:'Draft',paused:'Paused',scheduled:'Scheduled',cancelled:'Cancelled'}[status]||status,status)}
+        ${button('View campaign','plan',id)}</article>`
+    })
+    const entries=(view==='plans'?[]:displayed).map((x,i)=>`<button class="journeyEntry" data-cmd="${view==='queue'?'view':'entry'}" data-index="${view==='queue'?x.id:i}">
+      <span><strong>${h(account(x.account))}</strong><small>${h([channel[x.channel],planFor(x)?.title||types[service(x)]].filter(Boolean).join(' · '))}</small></span>
+      <time>${date(x.state==='shadow'?x.due:x.at||x.updated||x.due)}</time>
+      ${view==='queue'?badge('Review'):badge(status(x)[0],x.state)}
+      ${glyph('arrow')}</button>`).join('')
+    const descriptions={
+      previews:['No previews yet','Run a preview to see eligible reminders without contacting anyone.'],
+      satis:['No Satis deliveries recorded','A preview never counts as a send.'],
+      alert:['No imported records','Only earlier Alert reminder attempts appear here.'],
+      queue:['Nothing waiting for approval','Individual requests will appear here when they are ready.'],
+      reviews:['No campaign decisions yet','Skipped and previewed messages appear here.']
+    }
+    const starters=`<div class="journeyEmpty"><strong>Create your first campaign</strong><small>Start with a one-time announcement or repeat an offer on a schedule.</small>
+      <div class="journeyGrid">${[['mail','One-time','Choose a date and audience'],['repeat','Recurring','Repeat weekly, monthly or yearly']].map(([key,name,desc],i)=>`<button data-cmd="create" data-index="${i}"><i>${glyph(key)}</i><span><strong>${name}</strong><small>${desc}</small></span>${glyph('arrow')}</button>`).join('')}</div></div>`
+    const note={plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Review each message individually.',reviews:'These are review decisions, not delivery receipts.',
+      previews:'Preview only. No email or SMS was sent for these entries.',satis:'Provider results for Satis reminders. Accepted does not confirm delivery.',
+      alert:'Earlier attempts imported from Alert. Accepted does not confirm delivery.'}[view]
+    root.innerHTML=`<div class="journeyHead">
+      <div><h2>${auto?'Automations':'Campaigns'}</h2><small>${auto?'Review reminders and follow-ups triggered by customer activity.':'Choose who to reach, what to say and when to follow up.'}</small></div>
+      ${auto?(owner?button('Run preview','simulate'):''):button('+ New campaign','create')}</div>
+      ${auto?`<div class="journeyGrid">${rules}</div>
+      <details class="journeySteps"><summary>Follow-up rules</summary>
+        ${line('New registration','After 45 minutes · Check whether the customer asked for help.')}
+        ${line('Unfinished checkout','After 30 minutes · Check whether payment is still outstanding.')}
+        ${line('After expiry','Day 2 · WhatsApp draft. Day 5 · Suggest a call for valuable customers who haven’t replied.')}
+      </details>`:''}
+      <div class="journeyTabs">${tabs}</div>
+      <div role="status" class="journeyNote">${note}${['satis','alert'].includes(view)&&history.length>=100?' Showing matches from the latest 100 records.':''}</div>
+      ${view==='plans'?(plansHtml.join('')||starters):(entries||empty(...descriptions[view]))}
+      ${items.length>10?`<div class="journeyPager">${button('Previous','back')}<span>${page+1} / ${Math.ceil(items.length/10)}</span>${button('Next','next')}</div>`:''}
+      <div class="journeyFoot">${auto?(data.alertCheck?'Alert history checked '+date(data.alertCheck.checked):'No Alert history check yet'):legacyCount?'<button data-tab="legacy">Earlier drafts</button>':'<span></span>'}<span>Baku time</span></div>
+      <p role="alert"></p><dialog aria-label="Message details"></dialog>`
+    if(items.length>10){
+      root.querySelector('[data-cmd=back]').disabled=!page
+      root.querySelector('[data-cmd=next]').disabled=(page+1)*10>=items.length
+    }
   }
   function open(html){
     const d=root.querySelector('dialog')
     d.innerHTML='<div class="composer">'+html+'<p role="alert"></p></div>'
     d.onclick=e=>{if(e.target===d)d.close()}
-    d.showModal()
+    if(!d.open)d.showModal()
+    d.scrollTop=0
     return d
   }
   function compose(p={}){
@@ -72,7 +152,7 @@ export async function mountOutreach(root,request,tab,names){
       '<div data-email><label>Subject<input name="subject" maxlength="160"></label><label>Email body<textarea name="body" maxlength="1200"></textarea></label></div>'+
       '<div data-sms><label>SMS<textarea name="sms" maxlength="1000"></textarea></label><small></small></div>'+
       '<h3>3 · Schedule</h3><div class="pair"><label>Starts in Baku<input type="datetime-local" name="start" required></label><label>Repeat<select name="schedule">'+options({once:'Once',daily:'Daily',weekly:'Weekly',monthly:'Monthly',annual:'Annually'})+'</select></label></div>'+
-      '<p role="status"></p><div class="pair">'+button('Check audience','preview')+button('Save draft','save')+'</div><details><summary>Reuse under this name</summary>'+button('Save audience','segment')+button('Save template','template')+'</details></form>')
+      '<details><summary>Preview message</summary><div data-message></div></details><p role="status"></p><div class="pair">'+button('Check audience','preview')+button('Save draft','save')+'</div><details><summary>Reuse under this name</summary>'+button('Save audience','segment')+button('Save template','template')+'</details></form>')
     const form=d.querySelector('form'),f=form.elements
     form.onsubmit=e=>e.preventDefault()
     const refresh=()=>{
@@ -80,6 +160,7 @@ export async function mountOutreach(root,request,tab,names){
       d.querySelector('[data-sms]').hidden=!f.smsOn.checked
       d.querySelector('[data-sms] small').textContent=f.sms.value.length+' characters'
       d.querySelector('[role=status]').textContent=''
+      d.querySelector('[data-message]').innerHTML=campaignText({channels:[...(f.email.checked?['email']:[]),...(f.smsOn.checked?['sms']:[])],subject:f.subject.value,body:f.body.value,sms:f.sms.value})
     }
     const fill=obj=>{
       for(const [k,v] of Object.entries(obj))if(f.namedItem(k))f.namedItem(k).value=v
@@ -96,7 +177,45 @@ export async function mountOutreach(root,request,tab,names){
     const action=b.dataset.cmd,id=Number(b.dataset.index),p=data.plans.find(x=>x.id===id)
     const d=root.querySelector('dialog')
     if(action==='close')return d.close()
-    if(action==='create'||action==='copy')return compose(p?.definition)
+    if(action==='show'){view=b.dataset.view;page=0;return render()}
+    if(action==='next'||action==='back'){page+=action==='next'?1:-1;return render()}
+    if(action==='create'||action==='copy')return compose(p?.definition||{schedule:id?'weekly':'once'})
+    const title=text=>line(text,'',button('Close','close'))
+    if(action==='plan'){
+      const def=p.definition
+      return open(title(def.title)+line('Schedule',p.status+' · '+def.schedule+' · '+def.start.replace('T',' ')+' Baku')+
+        campaignText(def)+'<div class="journeyActions">'+button('Copy','copy',id)+(data.owner&&p.status!=='cancelled'?
+        button(p.status==='scheduled'?'Pause':p.status==='paused'?'Resume':'Schedule',p.status==='scheduled'?'paused':'scheduled',id)+button('Cancel','cancelled',id):'')+'</div>')
+    }
+    if(action==='rule'){
+      const [key,days]=Object.entries(data.offsets)[id]
+      const popup=open(title(types[key]+' reminder')+badge('Sample · Not sent','shadow')+
+        '<p>Example using example.az. Choose a reminder to see its wording.</p>'+
+        '<div class="journeyActions">'+days.map(day=>button(day+' '+(day===1?'day':'days')+' before','offset',day)).join('')+'</div><div data-sample></div>')
+      const sample=day=>{
+        popup.querySelector('[data-sample]').innerHTML=campaignText(sampleCopy(key,day))
+        popup.querySelectorAll('[data-cmd=offset]').forEach(node=>node.setAttribute('aria-pressed',String(Number(node.dataset.index)===day)))
+      }
+      popup.querySelector('.journeyActions').onclick=event=>{
+        const target=event.target.closest('[data-cmd=offset]')
+        if(target)sample(Number(target.dataset.index))
+      }
+      return sample(days[0])
+    }
+    if(action==='offset')return
+    if(action==='entry'){
+      const x=displayed[id],product=service(x),def=planFor(x)
+      const [label,description]=status(x)
+      const bakuDay=seconds=>Math.floor((seconds+14400)/86400)
+      const days=bakuDay(byDeal.get(x.deal)?.expires)-bakuDay(x.due)
+      const example=x.state==='shadow'&&data.offsets[product]?.includes(days)?
+        '<p>Sample wording for this reminder</p>'+campaignText({...sampleCopy(product,days),channels:[x.channel]}):''
+      return open(title(account(x.account))+badge(label,x.state)+'<p>'+description+'</p>'+
+        line(channel[x.channel],(x.source==='alert'?'Alert':'Satis')+' · '+date(x.at||x.updated||x.due)+' Baku')+
+        (def?campaignText({...def,channels:[x.channel]}):example?example:x.state==='shadow'&&data.offsets[product]?
+        line(types[product]+' reminder','Scheduled for '+date(x.due)+' Baku',button('Preview message','rule',Object.keys(data.offsets).indexOf(product))):
+        '<p>The original message text is unavailable in this record.</p>'))
+    }
     if(action==='view'){
       const x=data.pending.find(x=>x.id===id),def=data.plans.find(y=>y.id===x.plan)?.definition
       return open(line(names[x.account]||'Account #'+x.account,channel[x.channel],button('Close','close'))+
@@ -117,6 +236,8 @@ export async function mountOutreach(root,request,tab,names){
       payload.plan=plan
     }
     busy=true;b.disabled=true
+    const original=b.textContent
+    if(action==='simulate')b.textContent='Checking…'
     try{
       const result=await api(payload)
       if(action==='preview'){
@@ -124,10 +245,27 @@ export async function mountOutreach(root,request,tab,names){
       }else{
         data=result
         if(action==='segment'||action==='template')d.querySelector('[role=status]').textContent='Saved.'
-        else render()
+        else{
+          if(action==='simulate'){view='previews';page=0}
+          if(action==='save'){view='plans';page=0}
+          if(d.open)d.close()
+          render()
+          if(action==='simulate')root.querySelector('.journeyNote').textContent='Preview complete. Nothing was sent.'
+        }
       }
     }catch(err){(d.open?d:root).querySelector('[role=alert]').textContent=err.message}
-    finally{busy=false;b.disabled=false}
+    finally{busy=false;b.disabled=false;if(action==='simulate')b.textContent=original}
   }
-  try{data=await api();render()}catch(err){root.textContent=err.message}
+  root.refresh=async()=>{
+    if(busy||root.querySelector('dialog[open]'))return
+    busy=true
+    try{
+      data=await api()
+      const folded=root.querySelector('.journeySteps')?.open
+      render()
+      if(folded)root.querySelector('.journeySteps').open=true
+    }catch(err){(root.querySelector('[role=alert]')||root).textContent=err.message}
+    finally{busy=false}
+  }
+  await root.refresh()
 }

@@ -22,6 +22,68 @@
   & p{white-space:pre-line}
   & [role=alert]:not(:empty){color:var(--ink);border-left:3px solid #ea9050;padding:8px}
 }
+.salesdesk .journeys {
+  & .journeyHead,& .journeyFoot,& .ruleName,& .journeyActions,& .journeyPager,& .journeyTabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  & .journeyHead,& .journeyFoot{justify-content:space-between}
+  & .journeyHead{margin-bottom:24px}
+  & .journeyHead h2{font-size:clamp(25px,3vw,32px);line-height:1.15}
+  & .journeyHead small{margin-top:7px;max-width:60ch;font-size:15px}
+  & .journeyHead button,& .journeyActions [aria-pressed=true],& .journeyActions [data-cmd=scheduled]{background:var(--accent);color:var(--paper);border-color:transparent;font-weight:600}
+  & .journeyHead button:hover:not(:disabled),& .journeyActions [data-cmd=scheduled]:hover:not(:disabled){background:var(--accent);color:var(--paper);filter:brightness(1.08)}
+  & .journeyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:16px}
+  & .journeyRule,& .journeyGrid button[data-cmd=create]{padding:20px;border:1px solid var(--line);border-radius:15px;background:var(--wash);color:var(--ink);text-align:left}
+  & .ruleName{flex-wrap:nowrap;min-width:0}
+  & .ruleName strong,& .journeyGrid strong{font-size:17px;letter-spacing:-.02em}
+  & :is(.ruleName,.journeyGrid) i{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent)}
+  & .journeyGrid button[data-cmd=create]{display:flex;gap:14px;align-items:center}
+  & .journeyGrid button[data-cmd=create]>svg{margin-left:auto;color:var(--muted);flex:none}
+  & .journeyGrid button[data-cmd=create]:hover:not(:disabled){border-color:var(--accent);color:var(--ink)}
+  & .journeyTrack{display:flex;justify-content:space-between;position:relative;margin:24px 0 18px;gap:6px;font-size:14px}
+  & .journeyTrack:before{content:"";position:absolute;top:5px;left:5px;right:5px;border-top:2px solid var(--line)}
+  & .journeyTrack span{z-index:1}
+  & .journeyTrack span:before{content:"";display:block;width:11px;height:11px;border-radius:50%;background:var(--accent);margin:0 auto 6px;box-shadow:0 0 0 4px var(--wash)}
+  & .journeyTrack span:first-child:before{margin-left:0}
+  & .journeyTrack span:last-child:before{margin-right:0;background:var(--muted)}
+  & .journeyRule button{font-weight:600;color:var(--accent)}
+  & .journeySteps{margin:4px 0 12px}
+  & .journeyTabs{gap:8px;border-bottom:1px solid var(--line)}
+  & .journeyTabs button{border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);padding:10px 8px;font-weight:600}
+  & .journeyTabs button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+  & .journeyTabs span{font-size:13px;background:var(--wash);display:inline-block;padding:2px 7px;border-radius:10px;margin-left:3px}
+  & .journeyNote,& .journeyFoot,& .journeyPager{font-size:14px;color:var(--muted);padding:15px 0}
+  & .journeyFoot{border-top:1px solid var(--line);padding-bottom:0}
+  & .journeyFoot button{margin:0;border:none;color:var(--accent);padding:0}
+  & .journeyEmpty{text-align:center;padding:32px 4px 42px}
+  & .journeyEmpty>strong{font-size:20px}
+  & .journeyEmpty .journeyGrid{max-width:780px;margin:24px auto 0}
+  & .journeyPlan,& button.journeyEntry{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto auto;align-items:center;gap:20px;padding:15px 6px;border:0;border-top:1px solid var(--line);text-align:left;width:100%;border-radius:0}
+  & button.journeyEntry{font-size:15px;grid-template-columns:minmax(0,1fr) 150px 125px 22px}
+  & .journeyEntry svg,& time{color:var(--muted)}
+  & .journeyStatus{width:fit-content;display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;background:var(--wash);border-radius:16px;padding:5px 10px;white-space:nowrap}
+  & .journeyStatus:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+  & .journeyStatus:is(.delivered,.sent,.scheduled):before{background:#1ba883}
+  & .journeyStatus:is(.accepted,.pending,.unknown):before{background:#d78b29}
+  & .journeyStatus.failed:before{background:#e35a59}
+  & .journeyPager{justify-content:center}
+  & .messageSample{margin:14px 0;background:var(--wash);border-radius:12px;padding:16px;line-height:1.6;white-space:pre-wrap}
+  & .messageSample small{color:var(--accent);font-weight:600;margin:0 0 8px}
+  & .messageSample p{margin:6px 0 0}
+  & .composer>p{margin:16px 0}
+  & .composer>.journeyRow:first-child strong{font-size:21px}
+  & .journeyActions{margin:16px 0}
+  @container(max-width:680px){
+    & .journeyPlan,& button.journeyEntry{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:14px 0}
+    & .journeyPlan .ruleName{grid-column:1/-1}
+    & .journeyPlan>button{grid-column:1/-1}
+    & .journeyEntry svg{display:none}
+    & .journeyEntry time{grid-column:1/-1;grid-row:2;font-size:14px}
+    & .journeyTabs{gap:3px}
+    & .journeyTabs button{padding:8px 5px}
+    & .journeyRule,& .journeyGrid button[data-cmd=create]{padding:14px}
+    & .journeyTrack{margin-top:18px}
+    & .journeyEmpty{padding:20px 0}
+  }
+}
 .salesdesk {
   color-scheme:light;
   --ink:#192d35;--muted:#64767e;--line:#dfe6e9;--paper:#fff;--wash:#f5f7f8;--accent:#046e61;

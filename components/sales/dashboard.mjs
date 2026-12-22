@@ -157,7 +157,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     if(!board.sample&&['growth','automations'].includes(tab)){
       const panel=document.createElement('div')
       $('#results').replaceChildren(panel)
-      return mountOutreach(panel,request,tab,board.names||{})
+      return mountOutreach(panel,request,tab,board.names||{},board.rows,board.drafts?.length||0)
     }
     const pending=board.reviews.filter(x=>x.decision!=='no_reply_needed')
     const preview=audience(board.rows,board.drafts,board.now)
@@ -168,7 +168,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     const age=t=>{const min=Math.max(0,Math.floor((board.now-t)/60));return min<60?min+' min':Math.floor(min/60)+'h '+min%60+'m'}
     const button=support?`<label>Flag after <select id="target">${options({15:'15 min',60:'1 hour',240:'4 hours',1440:'1 day'},target)}</select></label>`:
       '<button class="addDraft" data-create="yes">+ Plan an offer</button>'
-    $('#results').innerHTML=`<div class="reports"><header><h2>${heading}</h2>${button}</header>
+    $('#results').innerHTML=`<div class="reports"><header><h2>${heading}</h2>${tab==='legacy'?'<button data-tab="growth">Back to campaigns</button>':''}${button}</header>
       <p class="note">${intro}</p>
       <div class="highlights"><b>${number}</b> ${support?'waiting · '+pending.filter(r=>board.now-r.since>=target*60).length+' past target': 'unique accounts ready for review · '+(preview.length-number)+' excluded'}</div></div>`+
     (support?board.reviews.map(r=>`<button class="deal" data-review="${r.message}">
@@ -223,10 +223,10 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     const rows=cohort(board.rows,days,board.now),r=report(rows)
     $('#brand').textContent=board.workspace
     $('#mode').textContent=board.sample?'Sample data':board.local?'Local Sayt data':board.manager?'Workspace':'My assignments'
-    $('#stamp').textContent='Updated '+date(board.now)
+    $('#stamp').textContent=['growth','automations'].includes(tab)?'':'Updated '+date(board.now)
     const special=['review','growth','legacy','automations','inspector'].includes(tab)
     const home=salesHome(board)
-    $('#policy').textContent=board.local||board.sample?'Local preview · No messages sent':'Standard expiry reminders are automatic. Other outreach needs owner approval.'
+    $('#policy').textContent=board.local||board.sample?'Local preview · No messages sent':special?'':'Sales follow-ups require owner approval.'
     $('.deskMenu').hidden=!standalone||!board.manager
     $('#deskLinks').innerHTML=standalone&&board.manager?`<button data-tab="${home}">Sales</button><button data-tab="review">Inbox · Support review</button><button data-tab="growth">${board.sample?'Campaign drafts':'Campaigns'}</button>${board.sample?'':'<button data-tab="automations">Automations</button>'}`:''
     const views={[home]:'Sales',...(home!=='activity'&&board.visitors?{activity:'Activity'}:{})}
@@ -464,7 +464,12 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     const btn=e.target.closest('button')
     if(!btn)return
     const d=btn.dataset
-    if(btn.id==='refresh')return load()
+    if(btn.id==='refresh'){
+      const panel=root.querySelector('.journeys')
+      if(!panel?.refresh)return load()
+      btn.disabled=true
+      return panel.refresh().finally(()=>{btn.disabled=false})
+    }
     if(d.queue!==undefined){status=d.queue;page=0;draw();return}
     if(d.close!==undefined)return dialog.close()
     if(d.turn)return inspectTurn(d.turn)
@@ -517,6 +522,6 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
   })
   dialog.onclose=()=>{if(!dialog.open){selected=null;dialog.replaceChildren()}}
   load()
-  const timer=setInterval(()=>{if(!document.hidden&&!dialog.open&&!root.querySelector('.journeys dialog[open]'))load()},60000)
+  const timer=setInterval(()=>{if(!document.hidden&&!dialog.open&&!['growth','automations','legacy'].includes(tab))load()},60000)
   return ()=>{disposed=true;disposeTheme();clearInterval(timer);root.removeEventListener('click',click);root.replaceChildren()}
 }
