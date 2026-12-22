@@ -12,7 +12,32 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
   let data,busy=false,view=auto?'previews':'plans',page=0
   const account=id=>names[id]||'Account #'+id
   const byDeal=new Map(deals.map(deal=>[deal.id,deal]))
-  let displayed=[]
+  let displayed=[],metric='all',medium='email'
+  const money=p=>(p.cents/100).toFixed(2)+' '+p.currency
+  function results(){
+    const rows=(data.report||[]).filter(x=>(auto?!x.plan:!!x.plan)&&x.channel===medium)
+    const clicked=rows.filter(x=>x.clicks.length)
+    const converted=rows.filter(x=>x.purchase)
+    const totals=new Map()
+    for(const {purchase:p} of converted)totals.set(p.currency,(totals.get(p.currency)||0)+p.cents)
+    const revenue=[...totals].map(([currency,cents])=>money({currency,cents})).join(' + ')||'0'
+    const list={
+      all:['Attempts',rows],
+      sent:['Sent',rows.filter(x=>['sent','delivered'].includes(x.state))],
+      delivered:['Delivered',rows.filter(x=>x.state==='delivered')],
+      unique:['Unique clickers',clicked,new Set(clicked.map(x=>x.account)).size],
+      clicks:['Total clicks',clicked,clicked.reduce((n,x)=>n+x.clicks.length,0)],
+      renewed:['Renewals',converted],
+      revenue:['Renewal revenue',converted,revenue]
+    }
+    const other=rows.reduce((n,x)=>n+x.automated+x.anonymous+x.other,0)
+    const controls=Object.entries(list).map(([key,[label,items,count]])=>
+      '<button data-cmd="metric" data-key="'+key+'" aria-pressed="'+(metric===key)+'">'+label+'<strong>'+h(count??items.length)+'</strong></button>').join('')
+    const html='<div class="resultHead"><strong>Last 30 days</strong><div>'+['email','sms'].map(k=>'<button data-cmd="medium" data-key="'+k+'" aria-pressed="'+(k===medium)+'">'+channel[k]+'</button>').join('')+'</div>'+
+      '<div class="resultMetrics">'+controls+'</div><small>Clicks require a matching signed-in account. '+other+' unverified or automated visits excluded.</small>'+
+      '<small>Renewals count once, after the last verified click for the same service within 7 days. This shows association, not proof of impact.</small>'
+    return {html,rows:list[metric][1]}
+  }
   root.className='journeys'
   root.innerHTML='<p role="status">Loading…</p>'
   const api=async payload=>{
@@ -71,6 +96,8 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       queue:['Approvals',pending.filter(x=>x.kind==='campaign')],
       reviews:['Decisions',recent.filter(x=>x.kind==='campaign'&&x.state!=='pending')]
     }
+    const result=results()
+    groups.results=['Results',result.rows]
     const items=groups[view][1]
     page=Math.max(0,Math.min(page,Math.ceil(items.length/10)-1))
     displayed=items.slice(page*10,page*10+10)
@@ -93,9 +120,10 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     const entries=(view==='plans'?[]:displayed).map((x,i)=>`<button class="journeyEntry" data-cmd="${view==='queue'?'view':'entry'}" data-index="${view==='queue'?x.id:i}">
       <span><strong>${h(account(x.account))}</strong><small>${h([channel[x.channel],planFor(x)?.title||types[service(x)]].filter(Boolean).join(' · '))}</small></span>
       <time>${date(x.state==='shadow'?x.due:x.at||x.updated||x.due)}</time>
-      ${view==='queue'?badge('Review'):badge(status(x)[0],x.state)}
+      ${view==='results'?badge(x.purchase?money(x.purchase):x.clicks.length?x.clicks.length+' clicks':status(x)[0],x.state):view==='queue'?badge('Review'):badge(status(x)[0],x.state)}
       ${glyph('arrow')}</button>`).join('')
     const descriptions={
+      results:['No matching messages',auto?'Only tracked reminders appear here. Previews are excluded.':'Campaigns are in preview. Drafts and tests do not count as sends.'],
       previews:['No previews yet','Run a preview to see eligible reminders without contacting anyone.'],
       satis:['No Satis deliveries recorded','A preview never counts as a send.'],
       alert:['No imported records','Only earlier Alert reminder attempts appear here.'],
@@ -104,7 +132,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     }
     const starters=`<div class="journeyEmpty"><strong>Create your first campaign</strong><small>Start with a one-time announcement or repeat an offer on a schedule.</small>
       <div class="journeyGrid">${[['mail','One-time','Choose a date and audience'],['repeat','Recurring','Repeat weekly, monthly or yearly']].map(([key,name,desc],i)=>`<button data-cmd="create" data-index="${i}"><i>${glyph(key)}</i><span><strong>${name}</strong><small>${desc}</small></span>${glyph('arrow')}</button>`).join('')}</div></div>`
-    const note={plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Review each message individually.',reviews:'These are review decisions, not delivery receipts.',
+    const note={results:auto?'Renewal reminders sent by Satis':'Campaign results only',plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Review each message individually.',reviews:'These are review decisions, not delivery receipts.',
       previews:'Preview only. No email or SMS was sent for these entries.',satis:'Provider results for Satis reminders. Accepted does not confirm delivery.',
       alert:'Earlier attempts imported from Alert. Accepted does not confirm delivery.'}[view]
     root.innerHTML=`<div class="journeyHead">
@@ -118,6 +146,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       </details>`:''}
       <div class="journeyTabs">${tabs}</div>
       <div role="status" class="journeyNote">${note}${['satis','alert'].includes(view)&&history.length>=100?' Showing matches from the latest 100 records.':''}</div>
+      ${view==='results'?result.html:''}
       ${view==='plans'?(plansHtml.join('')||starters):(entries||empty(...descriptions[view]))}
       ${items.length>10?`<div class="journeyPager">${button('Previous','back')}<span>${page+1} / ${Math.ceil(items.length/10)}</span>${button('Next','next')}</div>`:''}
       <div class="journeyFoot">${auto?(data.alertCheck?'Alert history checked '+date(data.alertCheck.checked):'No Alert history check yet'):legacyCount?'<button data-tab="legacy">Earlier drafts</button>':'<span></span>'}<span>Baku time</span></div>
@@ -177,6 +206,8 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     const action=b.dataset.cmd,id=Number(b.dataset.index),p=data.plans.find(x=>x.id===id)
     const d=root.querySelector('dialog')
     if(action==='close')return d.close()
+    if(action==='metric'){metric=b.dataset.key;page=0;return render()}
+    if(action==='medium'){medium=b.dataset.key;page=0;return render()}
     if(action==='show'){view=b.dataset.view;page=0;return render()}
     if(action==='next'||action==='back'){page+=action==='next'?1:-1;return render()}
     if(action==='create'||action==='copy')return compose(p?.definition||{schedule:id?'weekly':'once'})
@@ -206,6 +237,21 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     if(action==='entry'){
       const x=displayed[id],product=service(x),def=planFor(x)
       const [label,description]=status(x)
+      if(view==='results'){
+        const popup=open(title(account(x.account))+badge(label,x.state)+'<p>'+description+'</p>'+
+          line(channel[x.channel]+' · '+types[x.product],'Attempted '+date(x.at)+' Baku')+
+          (x.confirmed?line('Provider update',date(x.confirmed)):'')+
+          line('Verified clicks · '+x.clicks.length,x.clicks.map(date).join(' · '))+
+          line('Excluded visits',x.anonymous+' unsigned · '+x.automated+' automated · '+x.other+' different account')+
+          (x.purchase?line('Renewed · '+money(x.purchase),date(x.purchase.paid)):'')+
+          '<div data-copy>Loading message…</div>')
+        const slot=popup.querySelector('[data-copy]')
+        try{
+          const {copy}=await api({action:'reminderCopy',message:x.message})
+          slot.innerHTML=copy?campaignText({channels:[x.channel],subject:copy.subject,body:copy.body,sms:copy.body})+badge(copy.button):'No saved copy.'
+        }catch{slot.textContent='Unable to load the original message.'}
+        return
+      }
       if(x.source==='alert'){
         const popup=open(title(account(x.account))+'<div data-original role="status">Loading original message…</div>')
         const slot=popup.querySelector('[data-original]')

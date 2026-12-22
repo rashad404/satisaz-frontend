@@ -1,4 +1,11 @@
 .salesdesk .journeys {
+  & .resultHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px}
+  & .resultHead button{margin-left:5px}
+  & .resultMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px;margin-bottom:14px}
+  & .resultMetrics button{text-align:left;color:var(--muted);padding:12px}
+  & .resultMetrics strong{display:block;font-size:21px;color:var(--ink);margin-top:6px}
+  & :is(.resultMetrics,.resultHead) [aria-pressed=true]{color:var(--accent);background:var(--wash);border-color:var(--accent)}
+  & .resultMetrics~small:last-of-type{margin-bottom:18px}
   padding:clamp(16px,3vw,32px);background:var(--paper);overflow-wrap:anywhere;
   & .journeyRow{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding:15px 0;border-bottom:1px solid var(--line)}
   & .journeyRow:first-child{padding-top:0;border:none}
