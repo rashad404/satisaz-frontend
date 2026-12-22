@@ -97,7 +97,7 @@ export function showCustomer(box,data,deal,sample,request){
       ${!email?'<small>No valid email address on file.</small>':''}
       <label data-subject>Subject<input type="text" maxlength="160" value="${esc(drafts.subject)}"></label>
       <label><span data-label></span><textarea aria-label="Suggested message" maxlength="1200"></textarea></label>
-      ${sample?'<small>Preview only. Calls and messages are disabled.</small>':'<label class="check"><input type="checkbox" data-permission> I verified channel permission, timing, active services and open issues.</label>'}
+      ${sample?'<small>Preview only. Calls and messages are disabled.</small>':''}
       <button type="button" data-prepare></button>
       <small role="status"></small></details>`:unmatched?'<small>Check the service and expiry in Sayt before contacting this customer.</small>':'<small>Outreach paused for this opportunity.</small>'}
     <details open><summary>Pages & actions · ${p.visits.length}</summary>
@@ -111,7 +111,6 @@ export function showCustomer(box,data,deal,sample,request){
   </section>`
   const group=box.querySelector('.channels')
   if(!group)return
-  const permission=box.querySelector('[data-permission]')
   const status=box.querySelector('[role=status]')
   const text=box.querySelector('textarea')
   const subject=box.querySelector('[data-subject] input')
@@ -128,7 +127,6 @@ export function showCustomer(box,data,deal,sample,request){
     text.value=drafts[channel]
     btn.textContent={email:'Prepare email',whatsapp:'Prepare WhatsApp',call:'Prepare call'}[channel]
     btn.disabled=!(channel==='email'?email:phone)
-    if(permission)permission.checked=false
     if(sample)status.textContent=actions[channel]+' preview only. Nothing was sent.'
   }
   choose(first)
@@ -139,10 +137,8 @@ export function showCustomer(box,data,deal,sample,request){
     choose(next)
   }
   subject.oninput=text.oninput=clear
-  if(permission)permission.onchange=clear
   btn.onclick=async()=>{
     if(sample){status.textContent=actions[channel]+' preview only. Nothing was sent.';return}
-    if(!permission.checked){status.textContent='Verify contact permission first.';return}
     if(channel!=='call'&&!text.value.trim()||channel==='email'&&!subject.value.trim()){status.textContent='Complete the draft first.';return}
     clear()
     const turn=revision
@@ -151,7 +147,7 @@ export function showCustomer(box,data,deal,sample,request){
       const fresh=await request('/'+deal.id+'/customer',{method:'GET'})
       if(!fresh.ok)throw Error()
       const current=await fresh.json()
-      if(turn!==revision||!box.isConnected||!box.closest('dialog')?.open||!permission.checked)return
+      if(turn!==revision||!box.isConnected||!box.closest('dialog')?.open)return
       if(current.held||current.version!==deal.version||current.profile?.email!==p.email||current.profile?.phone!==p.phone||
         String(current.profile?.account)!==String(deal.account))throw Error()
       if(renewal&&(contactDrafts(deal,current.profile,message).target!==drafts.target||

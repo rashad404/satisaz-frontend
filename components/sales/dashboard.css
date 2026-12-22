@@ -9,6 +9,20 @@
   & button{transition:background-color .14s ease}
   & button:hover:not(:disabled){background:color-mix(in srgb,var(--paper) 94%,var(--accent));color:var(--ink)}
   & .saleswrap{min-height:100vh}
+  & .saleswrap[data-initial] :is(#mode,#areas,#stats,.surface,footer,header label),
+  & .saleswrap[data-initial=loading] #refresh,
+  & .saleswrap:not([data-initial=loading]) .salesSkeleton{display:none}
+  & .salesSkeleton{margin-top:24px}
+  & .salesSkeleton>div{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  & .salesSkeleton>div i,& .salesSkeleton section{background:var(--paper);border:1px solid var(--line);border-radius:16px}
+  & .salesSkeleton>div i{height:112px;padding:22px}
+  & .salesSkeleton>div i:before,& .salesSkeleton>div i:after,& .salesSkeleton section i{content:"";display:block;background:var(--line);border-radius:6px;height:12px;width:65%}
+  & .salesSkeleton>div i:after{height:24px;width:35%;margin-top:16px}
+  & .salesSkeleton section{margin-top:22px;padding:8px 20px}
+  & .salesSkeleton section div{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:16px;padding:24px 0}
+  & .salesSkeleton section div+div{border-top:1px solid var(--line)}
+  & .salesSkeleton section i:nth-child(2){width:90%}
+  @container(max-width:640px){& .salesSkeleton>div{grid-template-columns:repeat(2,1fr)}}
   & main.access{max-width:450px;min-height:100dvh;display:grid;align-content:center}
   & .access h1{margin:14px 0}
   & .mast button:last-child:not(#refresh){background:transparent;color:white;border-color:#ffffff40;font-size:14px}
@@ -52,8 +66,19 @@
   & .priorityRow .intent{text-transform:capitalize;font-weight:600}
   & .priorityRow .intent small{text-transform:none;font-weight:400}
   & .priorityRow>span:last-of-type b{color:var(--accent)}
-  & .priorityBrief{margin:12px 0}
-  & .priorityBrief small{display:block;margin:4px 0}
+  & .priorityBrief{margin:12px 0;padding:14px;background:var(--wash);border:1px solid var(--line);border-radius:14px;font-size:14px;overflow-wrap:anywhere}
+  & .briefMetrics{display:flex;gap:12px;flex-wrap:wrap}
+  & .briefMetrics>div{flex:1 0 auto;max-width:100%}
+  & .briefMetrics small{display:block;font-size:12px;margin-bottom:3px}
+  & .briefMetrics b{font-size:15px}
+  & .briefMetrics [data-intent=high]{color:var(--accent)}
+  & .briefMetrics [data-intent]:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:2px}
+  & .briefStep{display:flex;gap:6px;align-items:center;margin:12px 0 8px;color:var(--accent)}
+  & .briefStep svg{flex:none}
+  & .priorityBrief summary{cursor:pointer;color:var(--muted);font-size:13px}
+  & .priorityBrief ul{list-style:disc;padding-left:18px}
+  & .priorityBrief li+li{margin-top:5px}
+  & .priorityBrief p{margin:9px 0}
   & .surface .traceRow{grid-template-columns:2fr 1fr 1fr 1fr 18px}
   & [data-trace]{overflow-wrap:anywhere}
   & [data-trace] summary{padding:12px 0;cursor:pointer;font-weight:600}

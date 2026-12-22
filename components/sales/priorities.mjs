@@ -42,7 +42,14 @@ export function evidenceLines(f){
     const detail=Object.entries(values||{}).filter(([,count])=>count>0).map(([key,count])=>labels[key]+' ×'+count+(count===10?'+':''))
     if(detail.length)lines.push(title+' · '+detail.join(', '))
   }
-  if(f.recentOrders?.length)lines.push('Recent orders · '+f.recentOrders.slice(0,4).map(v=>{const [product,type]=v.split(':');return labels[product]+(type==='renew'?' renewal':' purchase')}).join(', '))
+  if(f.recentOrders?.length){
+    const counts=new Map()
+    for(const v of f.recentOrders)counts.set(v,(counts.get(v)||0)+1)
+    lines.push('Recent orders · '+[...counts].map(([v,n])=>{
+      const [product,type]=v.split(':')
+      return labels[product]+(type==='renew'?' renewal':' purchase')+(n>1?' ×'+n:'')
+    }).join(', '))
+  }
   if(f.recentTopUp)lines.push('Balance topped up in the last 30 days')
   if(f.permitted)lines.push('Hosting permit recorded. Check the agreement.')
   return lines

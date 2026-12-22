@@ -5,7 +5,12 @@ export function dialNumber(value){
 }
 
 const titles={hosting:'Hostinq',domain:'Domen',email:'Korporativ e-poçt',support:'Texniki dəstək',website:'Sayt sifarişi'}
-const expiry=new Intl.DateTimeFormat('az-AZ',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Baku'})
+const months=['yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','sentyabr','oktyabr','noyabr','dekabr']
+const calendar=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'numeric',year:'numeric',timeZone:'Asia/Baku',numberingSystem:'latn',calendar:'gregory'})
+export function expiryAz(seconds){
+  const parts=Object.fromEntries(calendar.formatToParts(seconds*1000).map(p=>[p.type,Number(p.value)]))
+  return [parts.day,months[parts.month-1],parts.year].join(' ')
+}
 export function contactDrafts(deal,profile,message){
   const sign='\n\nHörmətlə,\nSayt.az komandası'
   const greeting='Salam!'
@@ -22,7 +27,7 @@ export function contactDrafts(deal,profile,message){
   const match=matching.length===1&&list.items.length===list.total?matching[0]:null
   const target=match&&!match.permit&&/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(match.label)?match.label:''
   const label=target?(domain?target+' domeninin':target+' üçün hostinqin'):(domain?'Domeninizin':'Hostinqinizin')
-  const when=expiry.format(deal.expires*1000)
+  const when=expiryAz(deal.expires)
   const lapsed=deal.stage==='lapsed'
   const detail=label+' müddəti '+when+' tarixində '+(lapsed?'bitib.':'bitir.')
   const link='https://sayt.az/dashboard/'+(domain?'my-domains':'my-hostings')

@@ -33,14 +33,18 @@ export function mountSales(root,request){
   const identity=(id,product='')=>`<span class="identity"><b>${esc(customer(id))}</b><small>${esc([product,board.names?.[id]?'#'+id:''].filter(Boolean).join(' · '))}</small></span>`
   const avatar=id=>`<span class="agent"><i class="a${Number(id||0)%4}">${esc(id?name(id)[0]:'?')}</i>${esc(name(id))}</span>`
   root.className+=' salesdesk'
-  root.innerHTML=`<div class="saleswrap"><div class="mast"><b><em>◢</em> satis<span>.az</span></b><strong id="brand">Sales</strong><span id="mode"></span><button aria-label="Refresh sales" id="refresh">${icon('refresh')} Refresh</button></div>
+  root.innerHTML=`<div class="saleswrap" data-initial="loading"><div class="mast"><b><em>◢</em> satis<span>.az</span></b><strong id="brand">Sales</strong><span id="mode"></span><button aria-label="Refresh sales" id="refresh">${icon('refresh')} Refresh</button></div>
     <main><div id="areas"></div><header><div><small>SALES WORKSPACE</small><h1>Sales overview</h1></div>
     <label>Period <select id="range"><option value="0">All records</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label></header>
     <div role="alert" id="error"></div><div id="stats"></div>
+    <div class="salesSkeleton" role="status" aria-label="Loading sales">
+      <div aria-hidden="true">${'<i></i>'.repeat(4)}</div>
+      <section aria-hidden="true">${'<div><i></i><i></i><i></i></div>'.repeat(6)}</section>
+    </div>
     <section class="surface"><nav aria-label="Sales views"></nav>
     <div class="filters"><label>${icon('search')}<input type="search" aria-label="Search" placeholder="Customer, ID, product or agent"></label>
       <select aria-label="Assigned to" id="owners"></select><select id="status" aria-label="Task status"></select></div>
-    <div id="results" aria-live="polite">Loading sales…</div></section>
+    <div id="results" aria-live="polite"></div></section>
     <footer><span>Internal review only. No messages are sent.</span><span id="stamp"></span></footer></main>
     <dialog aria-labelledby="dealTitle"></dialog></div>`
   const dialog=$('dialog')
@@ -221,7 +225,7 @@ export function mountSales(root,request){
         <span><b>${esc(x.need)}</b><small>${esc(x.reason)}${x.expires?' · '+expiryDate(x.expires):''}</small></span>
         <span class="intent">${esc(x.likelihood)}<small>${x.analysis?'AI estimate':'Evidence only'}</small></span>
         <span><b>${esc(x.title)}</b><small>${esc(x.instruction)}</small></span>${icon('next')}</button>`).join('')
-      $('#results').innerHTML=`<div class="notice"><b>${items.filter(x=>x.review).length} to review</b> · ${items.length} accounts · ${items.filter(x=>x.analysis).length} AI assessments<br><small>Activity in your local time · Expiry dates in Baku time. Verify contact permission before outreach.</small></div>
+      $('#results').innerHTML=`<div class="notice"><b>${items.filter(x=>x.review).length} to review</b> · ${items.length} accounts · ${items.filter(x=>x.analysis).length} AI assessments<br><small>Activity in your local time · Expiry dates in Baku time</small></div>
         <div class="cols priorityRow"><span>Customer</span><span>Likely need & evidence</span><span>Buying intent</span><span>Next step</span></div>
         ${content||'<div class="empty">No matching customers.</div>'}${pagination(items.length)}`
       return
@@ -278,16 +282,27 @@ export function mountSales(root,request){
       <button data-page="-1" ${page?'':'disabled'}>Previous</button><button data-page="1" ${(page+1)*size>=count?'disabled':''}>Next</button></div>`
   }
   function priorityFor(account){return board.priorities?.find(x=>String(x.account)===String(account))}
-  function briefing(account){
+  function briefing(account,deal){
     const item=priorityFor(account)
-    if(!item)return ''
+    if(!item||(deal&&item.deal!==deal.id))return ''
     const info=describe(item)
-    return `<section class="notice priorityBrief"><b>${esc(info.title)} · ${esc(info.need)}</b>
-      <p>${esc(info.reason)}. ${esc(item.analysis?.why||'')}</p>
-      ${evidenceLines(item.facts).map(line=>`<small>${esc(line)}</small>`).join('')}
-      <p>${esc(info.instruction)}</p>
-      ${info.mayDraft&&item.analysis?.draft&&!['expiring','lapsed'].includes(item.stage)?`<small>Suggested wording · review before use</small><p>${esc(item.analysis.draft)}</p>`:''}
-      <small>${item.analysis?'AI estimate · '+esc(info.likelihood):'Evidence only'}${item.checked?' · Checked '+date(item.checked):''}</small></section>`
+    const renewals=item.facts?.recentOrders?.filter(v=>v===item.product+':renew').length||0
+    const expiry=item.expires&&['lapsed','expiring'].includes(item.stage)
+    const step={renewal:'Check payment and confirm renewal.',checkout:'Check payment before offering help.',verify:'Check the service and latest payment.',support:'Resolve the open issue first.',hold:'Do not contact.',complete:'Paid. No follow-up needed.',done:'Follow-up complete.',browse:'Observe only.',wait:'Wait for the next scheduled step.',interest:'Confirm what the customer needs.'}[item.state]||info.title
+    const intent={high:'High',medium:'Medium',low:'Low',unclear:'Unclear'}[info.likelihood]||'Unscored'
+    return `<section class="priorityBrief">
+      <div class="briefMetrics">
+        <div><small>${expiry?(item.stage==='lapsed'?'Expired':'Expires'):'Signal'}</small><b>${esc(expiry?expiryDate(item.expires):info.reason)}</b></div>
+        <div><small>Buying intent</small><b data-intent="${esc(info.likelihood)}">${intent}</b></div>
+        ${renewals?`<div><small>Past renewals</small><b>${renewals}</b></div>`:''}
+      </div>
+      <div class="briefStep">${icon('next')}<strong>${esc(step)}</strong></div>
+      <details><summary>Why this recommendation?</summary>
+        <p>${esc(item.analysis?.why||info.reason)}</p>
+        <ul>${evidenceLines(item.facts).map(line=>`<li>${esc(line)}</li>`).join('')}</ul>
+        <p>${esc(info.instruction)}</p>
+        <small>${item.analysis?'AI estimate':'Evidence only'}${item.checked?' · Checked '+date(item.checked):''}</small>
+      </details></section>`
   }
   function visitor(account){
     const person=board.visitors.find(r=>String(r.account)===account)||board.ledger?.find(r=>String(r.account)===account)
@@ -313,11 +328,13 @@ export function mountSales(root,request){
     selected=board.rows.find(r=>r.id===id)
     if(!selected)return
     const r=selected
+    const brief=briefing(r.account,r)
     dialog.innerHTML=`<div class="detail"><button class="close" aria-label="Close" data-close>${icon('close')}</button>
       <small>ACCOUNT #${esc(r.account)} · OPPORTUNITY ${r.id}</small><h2 id="dealTitle">${esc(title(r))}</h2>
-      ${signal(r)} ${pill(r.status)}${r.stage==='opportunity'?'':`<p>${esc(summary(r))}</p>`}
-      ${briefing(r.account)}<div data-customer>Loading customer…</div>
-      <div class="notice">${esc(r.won?'Confirmed by the order ledger. Follow-up closed.':r.hold?'On hold. '+hold(r):'Review payment, support history and contact permission before any outreach.')}</div>
+      ${brief?pill(r.status):signal(r)+' '+pill(r.status)}
+      ${!brief||r.won?r.stage==='opportunity'?'':`<p>${esc(summary(r))}</p>`:''}
+      ${brief}<div data-customer>Loading customer…</div>
+      ${r.hold?`<div class="notice">On hold. ${esc(hold(r))}</div>`:''}
       ${r.won||r.hold?'':`<form><h3>Follow-up task</h3>
         <label>Assigned to<select name="owner" ${board.manager?'':'disabled'}>${options({'':'Unassigned',...board.agents},r.owner??'')}</select></label>
         <label>Task status<select name="status">${options({open:'To do',working:'In progress',done:'Done'},r.status)}</select></label>
@@ -339,6 +356,7 @@ export function mountSales(root,request){
   async function load(change=null,endpoint=null){
     if(saving)return
     saving=true
+    if(!board)$('.saleswrap').dataset.initial='loading'
     $('#error').textContent=''
     $('#refresh').disabled=true
     if(change)dialog.querySelector('.save').disabled=true
@@ -359,7 +377,9 @@ export function mountSales(root,request){
       board=result
       if(change)dialog.close()
       draw()
+      $('.saleswrap').removeAttribute('data-initial')
     }catch(e){
+      if(!disposed&&!board)$('.saleswrap').dataset.initial='error'
       if(!disposed)(change&&dialog.open?dialog.querySelector('form [role=alert]'):$('#error')).textContent=e.message
     }finally{
       saving=false
