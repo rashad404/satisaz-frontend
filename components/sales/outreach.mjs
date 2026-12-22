@@ -206,6 +206,26 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     if(action==='entry'){
       const x=displayed[id],product=service(x),def=planFor(x)
       const [label,description]=status(x)
+      if(x.source==='alert'){
+        const popup=open(title(account(x.account))+'<div data-original role="status">Loading original message…</div>')
+        const slot=popup.querySelector('[data-original]')
+        const show=(state,body)=>{
+          if(!popup.open||!slot.isConnected)return
+          const [name,detail]=states[state]||states.unknown
+          slot.innerHTML=badge(name,state)+'<p>'+detail+'</p>'+line(channel[x.channel],'Alert · '+date(x.at)+' Baku')+body
+        }
+        if(!x.original)return show(x.state,x.state==='failed'?
+          '<p>Alert recorded a failed attempt without a saved message.</p>':
+          '<p>No matching message was found in Alert.</p>')
+        try{
+          const {original}=await api({action:'original',event:x.original})
+          if(!original)return show(x.state,'<p>No matching message was found in Alert.</p>')
+          show(original.state,campaignText({channels:[x.channel],subject:original.subject,body:original.body,sms:original.body}))
+        }catch{
+          show(x.state,'<p>Could not load this message from Alert.</p>'+button('Try again','entry',id))
+        }
+        return
+      }
       const bakuDay=seconds=>Math.floor((seconds+14400)/86400)
       const days=bakuDay(byDeal.get(x.deal)?.expires)-bakuDay(x.due)
       const example=x.state==='shadow'&&data.offsets[product]?.includes(days)?

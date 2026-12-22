@@ -12,9 +12,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     const file=new URL(route.request().url()).pathname.slice(1)
     if(!file)return route.fulfill({contentType:'text/html',body:`<style>body{margin:0}</style><link rel="stylesheet" href="/dashboard.css"><div class="salesdesk"><div id="root"></div></div>
       <script type="module">import {mountOutreach} from '/outreach.mjs'
-      const data={plans:[],pending:[],history:[{account:1,channel:'email',at:1800000000,source:'alert',state:'accepted'}],recent:[1,2].map(id=>({id,account:1,deal:5,due:1800000000,channel:'sms',kind:'expiry',state:'shadow'})),library:[],offsets:{domain:[7,1],hosting:[3,1]},owner:true}
+      const data={plans:[],pending:[],history:[{account:1,channel:'email',at:1800000000,source:'alert',state:'accepted',original:'alert:delivery-51'},{account:2,channel:'sms',at:1800000000,source:'alert',state:'failed'}],recent:[1,2].map(id=>({id,account:1,deal:5,due:1800000000,channel:'sms',kind:'expiry',state:'shadow'})),library:[],offsets:{domain:[7,1],hosting:[3,1]},owner:true}
       window.show=tab=>mountOutreach(document.querySelector('#root'),async(path,options)=>{
-        const {action,plan}=JSON.parse(options.body||'{}')
+        const {action,plan,event}=JSON.parse(options.body||'{}')
+        if(action==='original'){
+          if(event!=='alert:delivery-51')throw Error('unknown event')
+          return Response.json({original:{subject:'Renewal notice',body:'Salam! <b>Example</b>',state:'sent'}})
+        }
         if(action==='save')data.plans.push({id:1,definition:plan,status:'draft'})
         if(action==='preview')return Response.json({accounts:1,counts:{email:1,sms:1},excluded:{}})
         if(action==='scheduled')data.plans[0].status='scheduled'
@@ -35,8 +39,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   assert.equal(await p.getByText('Not sent',{exact:true}).count(),1)
   assert.equal(await p.locator('[data-view=alert]').count(),1)
   await p.locator('[data-view=alert]').click()
-  await cmd('entry')
-  await p.getByText(/provider accepted the request/).waitFor()
+  await p.locator('[data-cmd=entry]').first().click()
+  await p.getByText('Renewal notice').waitFor()
+  await p.getByText('Salam! <b>Example</b>').waitFor()
+  assert.equal(await p.locator('dialog .messageSample b').count(),0)
+  await p.keyboard.press('Escape')
+  await p.locator('[data-cmd=entry]').last().click()
+  await p.getByText(/failed attempt without a saved message/).waitFor()
   await p.keyboard.press('Escape')
   await p.evaluate(()=>document.querySelector('#root').refresh())
   assert.equal(await p.locator('[data-view=alert]').getAttribute('aria-pressed'),'true')
