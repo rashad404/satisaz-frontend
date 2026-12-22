@@ -112,6 +112,10 @@
   & .client>a.adminLink{background:var(--wash);border:1px solid var(--line);border-radius:10px;justify-content:center;width:100%;margin:10px 0 0;min-height:42px}
   & .client a.adminLink:hover{text-decoration:underline;text-underline-offset:4px}
   & .client .history{border-left:2px solid var(--line);padding:9px 12px;border-top:0}
+  & .visitGroup,& .visitGroup li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline}
+  & .visitGroup ul{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:0}
+  & .visitGroup li{padding:2px 0;overflow-wrap:anywhere}
+  & .visitGroup>span,& .visitGroup time,& .visitGroup em{color:var(--muted);font-size:13px;font-style:normal;font-variant-numeric:tabular-nums}
   & .detail h2,& .reports h2{font-size:24px;margin:12px 0}
   & .close{float:right;display:grid;place-items:center;padding:8px}
   & .notice{background:var(--wash);border-radius:12px;padding:14px;font-size:14px}

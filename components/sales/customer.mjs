@@ -37,6 +37,27 @@ export function adminLinks(profile,sample){
 const external=(url,label)=>url?`<a class="adminLink" href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)} ↗</a>`:''
 const line=(title,subtitle,links='')=>`<div class="history"><b>${esc(title)}</b><small>${esc(subtitle)}</small>${links}</div>`
 
+export function activityHistory(visits){
+  const groups=[]
+  for(const v of visits){
+    const title=[verbs[v.action],v.product==='general'?'':v.product,v.cycle==='year'?'Yearly':v.cycle==='month'?'Monthly':''].filter(Boolean).join(' · ')
+    const at=new Date(v.at*1000)
+    const day=at.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+    const time=at.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
+    let group=groups.at(-1)
+    if(!group||group.day!==day||group.title!==title||v.action!=='page'){
+      group={day,title,items:[]}
+      groups.push(group)
+    }
+    const last=group.items.at(-1)
+    const minute=Math.floor(v.at/60)
+    if(last&&last.page===v.page&&last.minute===minute)last.count++
+    else group.items.push({page:v.page,time,minute,count:1})
+  }
+  return groups.map(g=>`<div class="history visitGroup"><b>${esc(g.title)}</b><span>${esc(g.day)}</span>
+    <ul>${g.items.map(item=>`<li><span>${esc(item.page)}${item.count>1?` <em>×${item.count}</em>`:''}</span><time>${esc(item.time)}</time></li>`).join('')}</ul></div>`).join('')
+}
+
 export function showCustomer(box,data,deal,sample,request){
   const p=data.profile
   if(!p||String(p.account)!==String(deal.account)){box.textContent='No verified Sayt profile available.';return}
@@ -70,7 +91,7 @@ export function showCustomer(box,data,deal,sample,request){
     <details open><summary>Pages & actions · ${p.visits.length}</summary>
       ${device?`<dl>${row('Browser',device.browser)}${row('Device',[device.device,device.os].filter(Boolean).join(' · '))}${row('Language',device.locale)}
         ${'ip' in device?row('Last IP',device.ip):''}</dl>
-        <small>Recent signed-in activity · last 30 days</small>${p.visits.map(v=>line([verbs[v.action],v.product==='general'?'':v.product,v.cycle==='year'?'Yearly':v.cycle==='month'?'Monthly':''].filter(Boolean).join(' · '),v.page+' · '+date(v.at))).join('')}`:'<small>No signed-in visits recorded yet.</small>'}
+        <small>Recent signed-in activity · last 30 days</small>${activityHistory(p.visits)}`:'<small>No signed-in visits recorded yet.</small>'}
     </details>
     <details><summary>Services · ${total}</summary>${services.map(([key,v])=>`<h4>${esc(key)} · ${v.total}</h4>${v.items.map(item=>line(item.label,[item.status,item.expiry?date(item.expiry):'',item.permit?'Permit in effect':''].filter(Boolean).join(' · '),serviceLinks(key,item))).join('')}`).join('')}<small>Up to 10 per service</small></details>
     ${p.purchases?`<details><summary>Recent purchases · ${p.purchases.length}</summary>${p.purchases.map(x=>line(x.service+' · '+x.action+' · '+x.amount+' '+x.currency,x.transaction_date,external(links?.sale(x),'View transaction'))).join('')}</details>`:''}
