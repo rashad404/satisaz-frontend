@@ -1,4 +1,5 @@
 import {expiryDate} from './timing.mjs'
+import {contactDrafts,contactLink,dialNumber} from './contact.mjs'
 
 export const actions={review:'Review needs',payment:'Check payment',call:'Call',whatsapp:'WhatsApp',email:'Email',support:'Technical help'}
 export const outcomes={none:'No new outcome',reached:'Reached customer',no_answer:'No answer',later:'Requested a callback',declined:'Not interested',support:'Needs support',optout:'Do not contact'}
@@ -64,8 +65,7 @@ export function showCustomer(box,data,deal,sample,request){
   const p=data.profile
   if(!p||String(p.account)!==String(deal.account)){box.textContent='No verified Sayt profile available.';return}
   const device=p.visits[0]
-  const phone=(p.phone||'').replace(/[\s()-]/g,'')
-  const dial=/^\+[1-9]\d{7,14}$/.test(phone)
+  const phone=dialNumber(p.phone)
   const email=/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(p.email||'')
   const priority=data.priority
   const paused=priority&&(!priority.facts||priority.deal!==deal.id||!['checkout','renewal','interest'].includes(priority.state))
@@ -82,16 +82,24 @@ export function showCustomer(box,data,deal,sample,request){
   }
   const total=services.reduce((n,[,v])=>n+v.total,0)
   const message=priority?.analysis?priority.analysis.draft:suggestions[deal.stage]
+  const drafts=!held&&message?contactDrafts(deal,p,message):null
+  const renewal=['expiring','lapsed'].includes(deal.stage)
+  const unmatched=renewal&&drafts&&!drafts.target
+  const first=email?'email':'whatsapp'
   box.innerHTML=`<section class="client">
     <header><b>${esc(p.name||'Sayt account')}</b>${p.balance!=null?`<span>Balance <strong>${esc(Number(p.balance).toFixed(2))} ${esc(p.currency)}</strong></span>`:''}</header>
     ${links?external(links.user,'Open customer in Sayt.az admin'):sample?'':'<small>Live admin link unavailable for this local record.</small>'}
     <dl>${row('Phone',p.phone)}${row('Email',p.email)}${row('Profile location',addr(p))}${row('Registered',p.registered?.slice(0,10))}</dl>
     <small>${sample?'Sample profile':'Sayt snapshot'} · ${date(p.asOf)}</small>
-    ${!held&&message?`<details class="contact" open><summary>Contact options</summary>
-      <textarea aria-label="Suggested message" rows="3" maxlength="500">${esc(message)}</textarea>
+    ${drafts&&!unmatched?`<details class="contact" open><summary>Contact options</summary>
+      <div class="channels">${['email','whatsapp','call'].map(k=>`<button type="button" data-channel="${k}" aria-pressed="${k===first}" ${(k==='email'?email:phone)?'':'disabled'}>${actions[k]}</button>`).join('')}</div>
+      ${!phone?'<small>Call and WhatsApp need a phone number with a country code.</small>':''}
+      ${!email?'<small>No valid email address on file.</small>':''}
+      <label data-subject>Subject<input type="text" maxlength="160" value="${esc(drafts.subject)}"></label>
+      <label><span data-label></span><textarea aria-label="Suggested message" maxlength="1200"></textarea></label>
       ${sample?'<small>Preview only. Calls and messages are disabled.</small>':'<label class="check"><input type="checkbox" data-permission> I verified channel permission, timing, active services and open issues.</label>'}
-      <div class="channels">${['call','whatsapp','email'].map(k=>`<button type="button" data-channel="${k}" ${(k==='email'?email:dial)?'':'disabled'}>${actions[k]}</button>`).join('')}</div>
-      <small role="status"></small></details>`:'<small>Outreach paused for this opportunity.</small>'}
+      <button type="button" data-prepare></button>
+      <small role="status"></small></details>`:unmatched?'<small>Check the service and expiry in Sayt before contacting this customer.</small>':'<small>Outreach paused for this opportunity.</small>'}
     <details open><summary>Pages & actions · ${p.visits.length}</summary>
       ${device?`<dl>${row('Browser',device.browser)}${row('Device',[device.device,device.os].filter(Boolean).join(' · '))}${row('Language',device.locale)}
         ${'ip' in device?row('Last IP',device.ip):''}</dl>
@@ -106,30 +114,55 @@ export function showCustomer(box,data,deal,sample,request){
   const permission=box.querySelector('[data-permission]')
   const status=box.querySelector('[role=status]')
   const text=box.querySelector('textarea')
-  group.onclick=async e=>{
-    const channel=e.target.dataset.channel
-    if(!['email','whatsapp','call'].includes(channel))return
+  const subject=box.querySelector('[data-subject] input')
+  const btn=box.querySelector('[data-prepare]')
+  let channel=first,revision=0
+  function clear(){revision++;status.replaceChildren()}
+  function choose(next){
+    clear()
+    channel=next
+    for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.channel===channel))
+    box.querySelector('[data-subject]').hidden=channel!=='email'
+    box.querySelector('[data-label]').textContent={email:'Email body',whatsapp:'WhatsApp message',call:'Call guide'}[channel]
+    text.rows=channel==='email'?10:4
+    text.value=drafts[channel]
+    btn.textContent={email:'Prepare email',whatsapp:'Prepare WhatsApp',call:'Prepare call'}[channel]
+    btn.disabled=!(channel==='email'?email:phone)
+    if(permission)permission.checked=false
+    if(sample)status.textContent=actions[channel]+' preview only. Nothing was sent.'
+  }
+  choose(first)
+  group.onclick=e=>{
+    const next=e.target.dataset.channel
+    if(!['email','whatsapp','call'].includes(next)||e.target.disabled)return
+    drafts[channel]=text.value
+    choose(next)
+  }
+  subject.oninput=text.oninput=clear
+  if(permission)permission.onchange=clear
+  btn.onclick=async()=>{
     if(sample){status.textContent=actions[channel]+' preview only. Nothing was sent.';return}
     if(!permission.checked){status.textContent='Verify contact permission first.';return}
-    const btn=e.target
+    if(channel!=='call'&&!text.value.trim()||channel==='email'&&!subject.value.trim()){status.textContent='Complete the draft first.';return}
+    clear()
+    const turn=revision
     btn.disabled=true
     try{
       const fresh=await request('/'+deal.id+'/customer',{method:'GET'})
       if(!fresh.ok)throw Error()
       const current=await fresh.json()
-      if(!box.isConnected||!box.closest('dialog')?.open||!permission.checked)return
+      if(turn!==revision||!box.isConnected||!box.closest('dialog')?.open||!permission.checked)return
       if(current.held||current.version!==deal.version||current.profile?.email!==p.email||current.profile?.phone!==p.phone||
         String(current.profile?.account)!==String(deal.account))throw Error()
-      const body=encodeURIComponent(text.value)
-      const url=channel==='email'?'mailto:'+p.email+'?subject=Sayt.az&body='+body:
-        channel==='whatsapp'?'https://wa.me/'+phone.slice(1)+'?text='+body:'tel:'+phone
+      if(renewal&&(contactDrafts(deal,current.profile,message).target!==drafts.target||
+          (deal.stage==='expiring'&&deal.expires<=Date.now()/1000)))throw Error()
+      const url=contactLink(channel,p.email,phone,subject.value,text.value)
       const link=document.createElement('a')
       link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open '+actions[channel]
       status.replaceChildren(link)
-      permission.onchange=text.oninput=()=>status.replaceChildren()
       link.onclick=()=>setTimeout(()=>status.replaceChildren(),0)
       setTimeout(()=>link.remove(),20000)
-    }catch{status.textContent='Could not verify this opportunity. Refresh before contact.'}
+    }catch{if(turn===revision)status.textContent='Could not verify this opportunity. Refresh before contact.'}
     finally{btn.disabled=false}
   }
 }

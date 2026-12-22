@@ -286,7 +286,7 @@ export function mountSales(root,request){
       <p>${esc(info.reason)}. ${esc(item.analysis?.why||'')}</p>
       ${evidenceLines(item.facts).map(line=>`<small>${esc(line)}</small>`).join('')}
       <p>${esc(info.instruction)}</p>
-      ${info.mayDraft&&item.analysis?.draft?`<small>Suggested wording · review before use</small><p>${esc(item.analysis.draft)}</p>`:''}
+      ${info.mayDraft&&item.analysis?.draft&&!['expiring','lapsed'].includes(item.stage)?`<small>Suggested wording · review before use</small><p>${esc(item.analysis.draft)}</p>`:''}
       <small>${item.analysis?'AI estimate · '+esc(info.likelihood):'Evidence only'}${item.checked?' · Checked '+date(item.checked):''}</small></section>`
   }
   function visitor(account){
