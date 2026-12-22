@@ -1,5 +1,6 @@
 import {report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
 import {actions,outcomes,showCustomer} from './customer.mjs'
+import {describe,evidenceLines,filters,rank} from './priorities.mjs'
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const products={general:'Sayt.az',domain:'Domain',hosting:'Web hosting',email:'Business email',support:'Technical support',website:'Website'}
@@ -204,10 +205,26 @@ export function mountSales(root,request){
       ['reports','chart','Conversion',rate(r.won.length,r.fresh.length),r.won.length+' of '+r.fresh.length+' opportunities won']
     ].map(([view,symbol,label,value,hint])=>`<button data-tab="${view}"><span>${icon(symbol)} ${label}</span><b>${value}</b><small>${hint}</small></button>`).join('')
     const groups={opportunities:r.fresh,abandoned:r.abandoned,renewals:r.renewals,tasks:rows.filter(x=>x.status!=='closed')}
-    const views=board.ledger?{activity:'Recent activity',...tabs}:tabs
+    const views=board.ledger?{...(board.priorities?{priority:'Priorities'}:{}),activity:'Recent activity',...tabs}:tabs
     $('nav').innerHTML=Object.entries(views).map(([k,v])=>`<button aria-pressed="${k===tab}" data-tab="${k}">${v} ${groups[k]?'<span>'+groups[k].length+'</span>':''}</button>`).join('')
     $('.filters').hidden=tab==='reports'
-    $('#owners').hidden=tab==='activity'
+    $('#owners').hidden=tab==='activity'||tab==='priority'
+    if(tab==='priority'){
+      $('#status').setAttribute('aria-label','Follow-up priority')
+      $('#status').innerHTML=options(filters,status)
+      const items=rank(board.priorities||[],status,days?board.now-days*86400:0)
+        .filter(x=>searchable([customer(x.account),'#'+x.account,x.need,x.reason,x.title,name(x.owner),x.instruction].join(' ')).includes(searchable(search)))
+      page=Math.max(0,Math.min(page,Math.ceil(items.length/size)-1))
+      const content=items.slice(page*size,page*size+size).map(x=>`<button class="deal priorityRow" ${x.deal?'data-id="'+x.deal+'"':'data-visitor="'+esc(x.account)+'"'}>
+        <span>${identity(x.account,name(x.owner))}<small>${date(x.at)}</small></span>
+        <span><b>${esc(x.need)}</b><small>${esc(x.reason)}${x.expires?' · '+date(x.expires):''}</small></span>
+        <span class="intent">${esc(x.likelihood)}<small>${x.analysis?'AI estimate':'Evidence only'}</small></span>
+        <span><b>${esc(x.title)}</b><small>${esc(x.instruction)}</small></span>${icon('next')}</button>`).join('')
+      $('#results').innerHTML=`<div class="notice"><b>${items.filter(x=>x.review).length} to review</b> · ${items.length} accounts · ${items.filter(x=>x.analysis).length} AI assessments<br><small>One row per customer. Intent is an estimate. Verify contact permission before outreach.</small></div>
+        <div class="cols priorityRow"><span>Customer</span><span>Likely need & evidence</span><span>Buying intent</span><span>Next step</span></div>
+        ${content||'<div class="empty">No matching customers.</div>'}${pagination(items.length)}`
+      return
+    }
     $('#status').setAttribute('aria-label',tab==='activity'?'Activity type':'Task status')
     if(tab==='activity'){
       $('#status').innerHTML=options({'':'All activity',Purchased:'Purchased',Renewed:'Renewed',Registered:'Registered',Visited:'Visited','Checkout started':'Checkout started','Product enquiry':'Product enquiry'},status)
@@ -259,12 +276,24 @@ export function mountSales(root,request){
     return `<div class="pages"><span>${count?page*size+1:0} to ${Math.min((page+1)*size,count)} of ${count}</span>
       <button data-page="-1" ${page?'':'disabled'}>Previous</button><button data-page="1" ${(page+1)*size>=count?'disabled':''}>Next</button></div>`
   }
+  function priorityFor(account){return board.priorities?.find(x=>String(x.account)===String(account))}
+  function briefing(account){
+    const item=priorityFor(account)
+    if(!item)return ''
+    const info=describe(item)
+    return `<section class="notice priorityBrief"><b>${esc(info.title)} · ${esc(info.need)}</b>
+      <p>${esc(info.reason)}. ${esc(item.analysis?.why||'')}</p>
+      ${evidenceLines(item.facts).map(line=>`<small>${esc(line)}</small>`).join('')}
+      <p>${esc(info.instruction)}</p>
+      ${info.mayDraft&&item.analysis?.draft?`<small>Suggested wording · review before use</small><p>${esc(item.analysis.draft)}</p>`:''}
+      <small>${item.analysis?'AI estimate · '+esc(info.likelihood):'Evidence only'}${item.checked?' · Checked '+date(item.checked):''}</small></section>`
+  }
   function visitor(account){
     const person=board.visitors.find(r=>String(r.account)===account)||board.ledger?.find(r=>String(r.account)===account)
     if(!person)return
     selected=person
     dialog.innerHTML=`<div class="detail"><button class="close" aria-label="Close" data-close>${icon('close')}</button>
-      <h2 id="dealTitle">Account #${esc(person.account)}</h2><div data-customer>Loading customer…</div></div>`
+      <h2 id="dealTitle">${esc(customer(person.account))}</h2>${briefing(account)}<div data-customer>Loading customer…</div></div>`
     dialog.showModal()
     const path=board.sample?'/'+person.deal+'/customer':'/visitors/'+person.account
     populate(person,path,true)
@@ -276,7 +305,7 @@ export function mountSales(root,request){
       return res.json()
     }).then(data=>{
       if(!disposed&&dialog.open&&selected===r&&box.isConnected)
-        showCustomer(box,visitorOnly?{...data,held:true}:data,r,board.sample,request)
+        showCustomer(box,visitorOnly?{...data,held:true}:{...data,priority:priorityFor(r.account)},r,board.sample,request)
     }).catch(()=>{box.textContent='Customer details unavailable.'})
   }
   function detail(id){
@@ -286,7 +315,7 @@ export function mountSales(root,request){
     dialog.innerHTML=`<div class="detail"><button class="close" aria-label="Close" data-close>${icon('close')}</button>
       <small>ACCOUNT #${esc(r.account)} · OPPORTUNITY ${r.id}</small><h2 id="dealTitle">${esc(title(r))}</h2>
       ${signal(r)} ${pill(r.status)}${r.stage==='opportunity'?'':`<p>${esc(summary(r))}</p>`}
-      <div data-customer>Loading customer…</div>
+      ${briefing(r.account)}<div data-customer>Loading customer…</div>
       <div class="notice">${esc(r.won?'Confirmed by the order ledger. Follow-up closed.':r.hold?'On hold. '+hold(r):'Review payment, support history and contact permission before any outreach.')}</div>
       ${r.won||r.hold?'':`<form><h3>Follow-up task</h3>
         <label>Assigned to<select name="owner" ${board.manager?'':'disabled'}>${options({'':'Unassigned',...board.agents},r.owner??'')}</select></label>
@@ -325,7 +354,7 @@ export function mountSales(root,request){
       const result=await response.json()
       if(disposed)return
       if(!Array.isArray(result.rows))throw new Error('Invalid sales response')
-      if(!board&&result.ledger)tab='activity'
+      if(!board&&result.ledger)tab=result.priorities?'priority':'activity'
       board=result
       if(change)dialog.close()
       draw()

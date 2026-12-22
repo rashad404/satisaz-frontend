@@ -65,7 +65,9 @@ export function showCustomer(box,data,deal,sample,request){
   const phone=(p.phone||'').replace(/[\s()-]/g,'')
   const dial=/^\+[1-9]\d{7,14}$/.test(phone)
   const email=/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(p.email||'')
-  const held=!!(data.held||deal.hold||deal.won||deal.status==='done'||deal.stage==='checkout'||data.version!==deal.version)
+  const priority=data.priority
+  const paused=priority&&(!priority.facts||priority.deal!==deal.id||!['checkout','renewal','interest'].includes(priority.state))
+  const held=!!(paused||data.held||deal.hold||deal.won||deal.status==='done'||deal.stage==='checkout'||data.version!==deal.version)
   const services=Object.entries(p.services)
   const links=adminLinks(p,sample)
   const serviceLinks=(key,item)=>{
@@ -77,7 +79,7 @@ export function showCustomer(box,data,deal,sample,request){
     return external(url,label)+external(history,key==='hosting'?'Hosting history':'WHOIS history')
   }
   const total=services.reduce((n,[,v])=>n+v.total,0)
-  const message=suggestions[deal.stage]
+  const message=priority?.analysis?priority.analysis.draft:suggestions[deal.stage]
   box.innerHTML=`<section class="client">
     <header><b>${esc(p.name||'Sayt account')}</b>${p.balance!=null?`<span>Balance <strong>${esc(Number(p.balance).toFixed(2))} ${esc(p.currency)}</strong></span>`:''}</header>
     ${links?external(links.user,'Open customer in Sayt.az admin'):sample?'':'<small>Live admin link unavailable for this local record.</small>'}

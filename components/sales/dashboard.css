@@ -48,6 +48,12 @@
   & small,& footer,& .pages,& .note{color:var(--muted);font-size:13px}
   & .surface{overflow:hidden}
   & .surface .feed{grid-template-columns:1.65fr 1fr 1fr .8fr 18px}
+  & .surface .priorityRow{grid-template-columns:1.1fr 1.45fr .8fr 1.7fr 18px;overflow-wrap:anywhere}
+  & .priorityRow .intent{text-transform:capitalize;font-weight:600}
+  & .priorityRow .intent small{text-transform:none;font-weight:400}
+  & .priorityRow>span:last-of-type b{color:var(--accent)}
+  & .priorityBrief{margin:12px 0}
+  & .priorityBrief small{display:block;margin:4px 0}
   & .surface .traceRow{grid-template-columns:2fr 1fr 1fr 1fr 18px}
   & [data-trace]{overflow-wrap:anywhere}
   & [data-trace] summary{padding:12px 0;cursor:pointer;font-weight:600}
@@ -137,6 +143,11 @@
   .salesdesk .deal,.salesdesk .cols{padding:12px 14px;gap:7px}
 }
 @container(max-width:860px){
+  .salesdesk .surface .priorityRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .salesdesk .surface .priorityRow>svg{display:none}
+  .salesdesk .surface .priorityRow>span:nth-child(2){grid-row:2;grid-column:1;text-align:left}
+  .salesdesk .surface .priorityRow>span:nth-child(3){grid-row:1;grid-column:2;text-align:right}
+  .salesdesk .surface .priorityRow>span:last-of-type{grid-row:2;grid-column:2;text-align:left;justify-self:start}
   .salesdesk #stats{grid-template-columns:repeat(2,1fr);gap:9px}
   .salesdesk .cols{display:none}
   .salesdesk .deal{grid-template-columns:1.45fr 1fr 1fr;gap:10px}
