@@ -13,9 +13,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     if(!file)return route.fulfill({contentType:'text/html',body:`<meta charset="utf-8"><style>body{margin:0}</style><link rel="stylesheet" href="/dashboard.css"><div class="salesdesk"><div id="root"></div></div>
       <script type="module">import {mountOutreach} from '/outreach.mjs'
       const templates={domain:{1:{body:'1 günə',subject:'Renewal'},7:{body:'7 günə',subject:'Renewal'}}}
-      const data={templates,plans:[],pending:[],history:[{account:1,channel:'email',at:1800000000,source:'alert',state:'accepted',original:'alert:delivery-51'},{account:2,channel:'sms',at:1800000000,source:'alert',state:'failed'}],recent:[1,2].map(id=>({id,account:1,deal:5,due:1800000000,channel:'sms',kind:'expiry',state:'shadow'})),library:[],offsets:{domain:[7,1],hosting:[3,1]},owner:true}
+      const data={templates,plans:[],pending:[],history:[{account:1,channel:'email',at:1800000000,source:'alert',state:'accepted',original:'alert:delivery-51'},{account:2,channel:'sms',at:1800000000,source:'alert',state:'failed'}],recent:[1,2].map(id=>({id,account:1,deal:5,due:1797980100,channel:'sms',kind:'expiry',state:'shadow'})),library:[],offsets:{domain:[7,1],hosting:[3,1]},owner:true}
       window.show=tab=>mountOutreach(document.querySelector('#root'),async(path,options)=>{
         const {action,plan,event}=JSON.parse(options.body||'{}')
+        if(action==='expiryPreview'&&window.slow)return new Promise(resolve=>window.finish=()=>resolve(Response.json({preview:{product:'hosting',channel:'email',subject:'studio.invalid üçün hostinqin müddəti 1 günə bitir',button:'Hostinqi yenilə',url:'https://sayt.az/hostinqi-yenile',body:'Salam! studio.invalid üçün hostinqin müddəti 1 günə bitir. Sayt.az hesabınıza daxil olub müddəti uzada bilərsiniz.',expires:'2026-12-24',historical:true,date:'2026-12-23'}})))
         if(action==='expiryPreview')return Response.json({preview:{product:'hosting',channel:'sms',button:'Hostinqi yenilə',url:'https://sayt.az/hostinqi-yenile',body:'studio.invalid üçün hostinqin müddəti 1 günə bitir.',expires:'2026-12-24'}})
         if(action==='original'){
           if(event!=='alert:delivery-51')throw Error('unknown event')
@@ -24,8 +25,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
         if(action==='save')data.plans.push({id:1,definition:plan,status:'draft'})
         if(action==='preview')return Response.json({accounts:1,counts:{email:1,sms:1},excluded:{}})
         if(action==='scheduled')data.plans[0].status='scheduled'
-        return Response.json(data)
-      },tab,{})
+        return Response.json(window.slow?{...data,recent:data.recent.map(x=>({...x,channel:'email'}))}:data)
+      },tab,{1:'Aysu Nümunə'},[{id:5,product:'hosting'}])
       show('automations')</script>`})
     if(!/^[a-z]+\.(css|mjs)$/.test(file))return route.abort()
     return route.fulfill({contentType:file.endsWith('css')?'text/css':'application/javascript',body:fs.readFileSync(path.join(__dirname,'../components/sales',file))})
@@ -45,6 +46,20 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   assert.equal(await p.locator('dialog a').count(),0)
   assert.doesNotMatch(await p.locator('dialog').innerText(),/example.az/)
   await p.keyboard.press('Escape')
+  await p.evaluate(async()=>{window.slow=true;document.querySelector('.salesdesk').dataset.theme=innerWidth>600?'dark':'light';await window.show('automations')})
+  await cmd('entry')
+  const dialog=p.locator('dialog')
+  await dialog.locator('[aria-busy=true]').waitFor()
+  assert(!/Checking the service/.test(await dialog.innerText()))
+  assert.match(await dialog.innerText(),/Hosting/)
+  assert.match(await dialog.innerText(),/Not sent/)
+  if(process.env.PREVIEW_DIR)await p.screenshot({path:path.join(process.env.PREVIEW_DIR,'loading'+width+'.png')})
+  await p.evaluate(()=>window.finish())
+  await dialog.locator('.previewCta').waitFor()
+  assert(await dialog.locator('.previewCta').isDisabled())
+  assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  if(process.env.PREVIEW_DIR)await p.screenshot({path:path.join(process.env.PREVIEW_DIR,'ready'+width+'.png')})
+  await dialog.getByRole('button',{name:'Close'}).click()
   await p.locator('[data-view=alert]').click()
   await p.locator('[data-cmd=entry]').first().click()
   await p.getByText('Renewal notice').waitFor()

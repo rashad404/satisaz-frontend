@@ -53,6 +53,8 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     domain:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
     hosting:'M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1',
     mail:'M2 5h20v14H2zM2 5l10 8L22 5',
+    sms:'M4 3h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6 4V4a1 1 0 0 1 1-1M7 8h10M7 12h6',
+    close:'M6 6l12 12M18 6L6 18',
     repeat:'M3 11a9 9 0 0 1 15-6l3 3m0-5v5h-5M21 13A9 9 0 0 1 6 19l-3-3m0 5v-5h5',
     arrow:'M9 6l6 6-6 6',plus:'M12 5v14M5 12h14'
   }
@@ -181,8 +183,9 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       '<div class="journeyActions">'+filters+'</div><small>'+accounts+' accounts checked · Suggestions only</small>'+
       (permissions?'<small>Verified permissions · Email '+permissions.email+' · SMS '+permissions.sms+' · Birthdays '+permissions.birthdays+'</small>':'')
   }
-  function open(html){
+  function open(html,preview=false){
     const d=root.querySelector('dialog')
+    d.classList.toggle('renewalDialog',preview)
     d.innerHTML='<div class="composer">'+html+'<p role="alert"></p></div>'
     d.onclick=e=>{if(e.target===d)d.close()}
     if(!d.open)d.showModal()
@@ -324,16 +327,47 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         return
       }
       if(x.state==='shadow'){
-        const popup=open(title(account(x.account))+badge('Not sent','shadow')+'<div data-reminder role="status">Checking the service…</div>')
+        const email=x.channel==='email'
+        const heading=channel[x.channel]+' preview'
+        const popup=open(`<div class="renewalHead">
+          <span class="renewalIcon">${glyph(email?'mail':'sms')}</span>
+          <strong>${h(heading)}</strong>${badge('Not sent','shadow')}
+          <button type="button" data-cmd="close" aria-label="Close">${glyph('close')}</button>
+        </div>
+        <div class="renewalMeta"><strong>${h(account(x.account))}</strong>
+          <span>${h(types[product]||'Service')} renewal · ${date(x.due)} Baku</span>
+        </div>
+        <div data-reminder role="status" aria-busy="true" aria-label="Loading message">
+          <div class="renewalPaper loadingCopy" aria-hidden="true">
+            <span class="renewalBrand">Sayt.az</span>
+            ${email?'<i class="subjectLine"></i>':''}
+            <i></i><i></i><i class="shortLine"></i>
+            ${email?'<i class="buttonLine"></i>':''}<i class="linkLine"></i>
+          </div>
+        </div>`,true)
         const slot=popup.querySelector('[data-reminder]')
         try{
           const {preview}=await api({action:'expiryPreview',id:x.id})
           if(!popup.open||!slot.isConnected)return
-          if(!preview){slot.textContent='This order changed or the original service could not be verified. No message is scheduled.';return}
-          slot.innerHTML=line(types[preview.product]+' · '+date(x.due)+' Baku','Expiry · '+preview.expires)+
-            (preview.historical?'<p>Past reminder. Wording as of '+h(preview.date)+'.</p>':'')+
-            reminder(preview,preview.channel)+'<small>Tracking is added only when sending. This preview is inactive.</small>'
-        }catch{slot.innerHTML='<p>Could not verify the service.</p>'+button('Try again','entry',id)}
+          if(!preview||preview.channel!==x.channel){
+            slot.innerHTML='<div class="renewalPaper">The original service or expiry date no longer matches. No message is scheduled.</div>'
+            return
+          }
+          const expiry=new Date(preview.expires+'T00:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
+          slot.innerHTML=`<div class="renewalPaper" lang="az">
+            <span class="renewalBrand">Sayt.az</span>
+            ${email?'<strong class="renewalSubject">'+h(preview.subject)+'</strong>':''}
+            <p>${h(preview.body)}</p>
+            ${email?'<button type="button" class="previewCta" disabled>'+h(preview.button)+'</button>':'<span>'+h(preview.button)+'</span>'}
+            <span class="renewalUrl">${h(preview.url)}</span>
+          </div>
+          <div class="renewalFoot"><span>${preview.historical?'Past reminder':'Preview only'}</span><span>Expiry · ${h(expiry)}</span></div>`
+        }catch{
+          if(popup.open&&slot.isConnected)slot.innerHTML='<div class="renewalPaper">Could not verify the service. '+button('Try again','entry',id)+'</div>'
+        }finally{
+          slot.setAttribute('aria-busy','false')
+          slot.removeAttribute('aria-label')
+        }
         return
       }
       return open(title(account(x.account))+badge(label,x.state)+'<p>'+description+'</p>'+
