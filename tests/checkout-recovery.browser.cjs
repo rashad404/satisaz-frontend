@@ -1,0 +1,41 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome'})
+ try{
+  for(const width of [390,1360]){
+   const page=await browser.newPage({viewport:{width,height:830},colorScheme:width===390?'dark':'light'})
+   page.setDefaultTimeout(4000)
+   const errors=[]
+   page.on('pageerror',err=>errors.push(err.message))
+   await page.route('**/*',route=>{
+    if(new URL(route.request().url()).origin==='http://127.0.0.1:3913'&&route.request().method()==='GET')return route.continue()
+    errors.push('outbound request')
+    return route.abort()
+   })
+   await page.goto('http://127.0.0.1:3913/checkout-test')
+   const rows=page.locator('button.priorityRow')
+   await rows.first().waitFor()
+   assert.equal(await rows.count(),3)
+   await rows.filter({hasText:'Balance top-up'}).click()
+   await page.locator('dialog textarea').first().fill('Edited test reply')
+   assert.equal(await page.locator('[data-channel]').count(),1)
+   await page.getByRole('button',{name:'Test approval'}).click()
+   await page.getByText(/Local preview only/).first().waitFor()
+   await page.keyboard.press('Escape')
+   assert.equal(await rows.count(),2)
+   await page.locator('[data-queue=review]').click()
+   assert.equal(await rows.count(),2)
+   await rows.filter({hasText:'Payment pending'}).click()
+   await page.getByText('Outreach paused for this opportunity.').waitFor()
+   assert.equal(await page.locator('[data-contact-action]').count(),0)
+   await page.keyboard.press('Escape')
+   await page.locator('[data-queue=""]').click()
+   await rows.filter({hasText:'No matching request'}).waitFor()
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   assert.deepEqual(errors,[])
+   console.log(width,'checkout approval, held payment, permission and no dispatch passed')
+   await page.close()
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e.message.slice(0,300));process.exitCode=1})

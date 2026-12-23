@@ -1,3 +1,5 @@
+import {campaignCalendar,offerDraft,planNames,reasons} from './growth.mjs'
+
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const date=at=>new Date(at*1000).toLocaleString('en-GB',{timeZone:'Asia/Baku',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 const button=(label,cmd,n=0)=>'<button type="button" data-cmd="'+cmd+'" data-index="'+n+'">'+h(label)+'</button>'
@@ -10,8 +12,9 @@ const ids=value=>value.trim().split(/[\s,;]+/).filter(Boolean)
 export async function mountOutreach(root,request,tab,names={},deals=[],legacyCount=0){
   const auto=tab==='automations'
   let data,busy=false,view=auto?'previews':'plans',page=0
-  const account=id=>names[id]||'Account #'+id
+  const account=id=>names[id]||growth?.names?.[id]||'Account #'+id
   const byDeal=new Map(deals.map(deal=>[deal.id,deal]))
+  let growth=null,product='all'
   let displayed=[],metric='all',medium='email'
   const money=p=>(p.cents/100).toFixed(2)+' '+p.currency
   function results(){
@@ -68,10 +71,14 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
   const campaignText=p=>p.channels.map(k=>`<div class="messageSample"><small>${channel[k]}</small>${k==='email'?'<strong>'+h(p.subject)+'</strong>':''}<p>${h(k==='email'?p.body:p.sms)}</p></div>`).join('')
   const planFor=x=>data.plans.find(p=>p.id===x.plan)?.definition
   const service=x=>x.product||byDeal.get(x.deal)?.product
-  const sampleCopy=(key,day)=>{
-    const subject=(key==='hosting'?'example.az üçün hostinqin':'example.az domeninin')+' müddəti '+day+' günə bitir'
-    const body='Salam! '+subject+'. Sayt.az hesabınıza daxil olub müddəti uzada bilərsiniz.'
-    return {channels:['email','sms'],subject,body,sms:body}
+  const reminder=(copy,medium)=>{
+    if(!copy)return '<p>Message unavailable. Refresh to try again.</p>'
+    const {subject,body,button:caption,url}=copy
+    const email=medium==='email'
+    return '<div class="messageSample"><small>'+channel[medium]+'</small>'+
+      (email?'<strong>'+h(subject)+'</strong>':'')+'<p>'+h(body)+'</p>'+
+      (email?'<button type="button" disabled class="previewCta">'+h(caption)+'</button>':'<p>'+h(caption)+':</p>')+
+      '<small>'+h(url)+'</small></div>'
   }
   const status=x=>states[x.state]||states.unknown
   const badge=(label,tone='')=>`<span class="journeyStatus ${h(tone)}">${h(label)}</span>`
@@ -86,6 +93,8 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       seen.add(key)
       return true
     })
+    const calendar=campaignCalendar(data.now||Date.now()/1000)
+    const opportunities=(growth?.offers||[]).filter(x=>product==='all'||x.product===product)
     const groups=auto?{
       previews:['Unsent previews',previews],
       satis:['Satis deliveries',history.filter(x=>x.source==='satis')],
@@ -93,6 +102,8 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       queue:['Approvals',pending.filter(x=>x.kind!=='campaign')]
     }:{
       plans:['Campaigns',plans],
+      opportunities:['Opportunities',opportunities],
+      calendar:['Calendar',calendar],
       queue:['Approvals',pending.filter(x=>x.kind==='campaign')],
       reviews:['Decisions',recent.filter(x=>x.kind==='campaign'&&x.state!=='pending')]
     }
@@ -102,12 +113,12 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     page=Math.max(0,Math.min(page,Math.ceil(items.length/10)-1))
     displayed=items.slice(page*10,page*10+10)
     const tabs=Object.entries(groups).map(([key,[name,list]])=>
-      `<button data-cmd="show" data-view="${key}" aria-pressed="${view===key}">${name} <span>${list.length}</span></button>`).join('')
+      `<button data-cmd="show" data-view="${key}" aria-pressed="${view===key}">${name} ${key==='opportunities'&&!growth?'':'<span>'+list.length+'</span>'}</button>`).join('')
     const rules=Object.entries(offsets).map(([key,days],i)=>`
       <article class="journeyRule">
         <div class="ruleName"><i>${glyph(key)}</i><div><strong>${types[key]} renewal</strong><small>Email and SMS</small></div></div>
         <div class="journeyTrack">${days.map(day=>`<span>${day} ${day===1?'day':'days'} before</span>`).join('')}<span>Expiry</span></div>
-        ${button('Preview message','rule',i)}
+        ${button('View template','rule',i)}
       </article>`).join('')
     const plansHtml=(view==='plans'?displayed:[]).map(({definition:p,status,id})=>{
       const audience=[p.has&&types[p.has]+' customers',p.lacks&&'Without '+types[p.lacks],p.include?.length&&p.include.length+' selected'].filter(Boolean).join(' · ')||'All eligible accounts'
@@ -117,12 +128,15 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         ${badge({draft:'Draft',paused:'Paused',scheduled:'Scheduled',cancelled:'Cancelled'}[status]||status,status)}
         ${button('View campaign','plan',id)}</article>`
     })
-    const entries=(view==='plans'?[]:displayed).map((x,i)=>`<button class="journeyEntry" data-cmd="${view==='queue'?'view':'entry'}" data-index="${view==='queue'?x.id:i}">
+    const entries=view==='calendar'?displayed.map((p,i)=>line(p.title,p.start?p.start.slice(0,10)+' · Annual':p.occasion==='birthday'?'Requires a verified birthday and opt-in':p.occasion==='anniversary'?'Choose a cohort date':'Choose a confirmed date',button('Use draft','occasion',i))).join(''):
+      view==='opportunities'?displayed.map((x,i)=>line(account(x.account)+' · '+types[x.product],reasons[x.reason][0],button('Review','offer',i))).join(''):
+      (view==='plans'?[]:displayed).map((x,i)=>`<button class="journeyEntry" data-cmd="${view==='queue'?'view':'entry'}" data-index="${view==='queue'?x.id:i}">
       <span><strong>${h(account(x.account))}</strong><small>${h([channel[x.channel],planFor(x)?.title||types[service(x)]].filter(Boolean).join(' · '))}</small></span>
       <time>${date(x.state==='shadow'?x.due:x.at||x.updated||x.due)}</time>
       ${view==='results'?badge(x.purchase?money(x.purchase):x.clicks.length?x.clicks.length+' clicks':status(x)[0],x.state):view==='queue'?badge('Review'):badge(status(x)[0],x.state)}
       ${glyph('arrow')}</button>`).join('')
     const descriptions={
+      opportunities:['No matches','Try a different service or refresh the latest account evidence.'],
       results:['No matching messages',auto?'Only tracked reminders appear here. Previews are excluded.':'Campaigns are in preview. Drafts and tests do not count as sends.'],
       previews:['No previews yet','Run a preview to see eligible reminders without contacting anyone.'],
       satis:['No Satis deliveries recorded','A preview never counts as a send.'],
@@ -132,7 +146,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     }
     const starters=`<div class="journeyEmpty"><strong>Create your first campaign</strong><small>Start with a one-time announcement or repeat an offer on a schedule.</small>
       <div class="journeyGrid">${[['mail','One-time','Choose a date and audience'],['repeat','Recurring','Repeat weekly, monthly or yearly']].map(([key,name,desc],i)=>`<button data-cmd="create" data-index="${i}"><i>${glyph(key)}</i><span><strong>${name}</strong><small>${desc}</small></span>${glyph('arrow')}</button>`).join('')}</div></div>`
-    const note={results:auto?'Renewal reminders sent by Satis':'Campaign results only',plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Review each message individually.',reviews:'These are review decisions, not delivery receipts.',
+    const note={opportunities:'One suggestion per account. Review the need before offering a service.',calendar:'Choose a starting draft. Confirm dates and offers before scheduling.',results:auto?'Renewal reminders sent by Satis':'Campaign results only',plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Review each message individually.',reviews:'These are review decisions, not delivery receipts.',
       previews:'Preview only. No email or SMS was sent for these entries.',satis:'Provider results for Satis reminders. Accepted does not confirm delivery.',
       alert:'Earlier attempts imported from Alert. Accepted does not confirm delivery.'}[view]
     root.innerHTML=`<div class="journeyHead">
@@ -140,13 +154,14 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       ${auto?(owner?button('Run preview','simulate'):''):button('+ New campaign','create')}</div>
       ${auto?`<div class="journeyGrid">${rules}</div>
       <details class="journeySteps"><summary>Follow-up rules</summary>
-        ${line('New registration','After 45 minutes · Check whether the customer asked for help.')}
-        ${line('Unfinished checkout','After 30 minutes · Check whether payment is still outstanding.')}
+        ${line('New registration','After 45 minutes · Prepare one requested reply for approval.')}
+        ${line('Unfinished checkout','After 30 minutes of inactivity · Prepare requested help. Pending payments stay on hold.')}
         ${line('After expiry','Day 2 · WhatsApp draft. Day 5 · Suggest a call for valuable customers who haven’t replied.')}
       </details>`:''}
       <div class="journeyTabs">${tabs}</div>
       <div role="status" class="journeyNote">${note}${['satis','alert'].includes(view)&&history.length>=100?' Showing matches from the latest 100 records.':''}</div>
       ${view==='results'?result.html:''}
+      ${view==='opportunities'&&growth?growthPanel():''}
       ${view==='plans'?(plansHtml.join('')||starters):(entries||empty(...descriptions[view]))}
       ${items.length>10?`<div class="journeyPager">${button('Previous','back')}<span>${page+1} / ${Math.ceil(items.length/10)}</span>${button('Next','next')}</div>`:''}
       <div class="journeyFoot">${auto?(data.alertCheck?'Alert history checked '+date(data.alertCheck.checked):'No Alert history check yet'):legacyCount?'<button data-tab="legacy">Earlier drafts</button>':'<span></span>'}<span>Baku time</span></div>
@@ -155,6 +170,16 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       root.querySelector('[data-cmd=back]').disabled=!page
       root.querySelector('[data-cmd=next]').disabled=(page+1)*10>=items.length
     }
+  }
+  function growthPanel(){
+    const {support,accounts,offers,permissions}=growth
+    const target=support.paying>=100?1000:100
+    const filters=Object.entries({all:'All',support:'Support',email:'Email',hosting:'Hosting'}).map(([k,name])=>
+      '<button data-cmd="filterOffers" data-key="'+k+'" aria-pressed="'+(product===k)+'">'+name+' · '+offers.filter(o=>k==='all'||k===o.product).length+'</button>').join('')
+    return '<div class="growthPanel"><div><strong>Technical support</strong><small>'+support.paying+' paying customers · Goal '+target+'</small>'+
+      '<progress value="'+support.paying+'" max="'+target+'"></progress></div>'+button('View plans','supportPlans')+'</div>'+
+      '<div class="journeyActions">'+filters+'</div><small>'+accounts+' accounts checked · Suggestions only</small>'+
+      (permissions?'<small>Verified permissions · Email '+permissions.email+' · SMS '+permissions.sms+' · Birthdays '+permissions.birthdays+'</small>':'')
   }
   function open(html){
     const d=root.querySelector('dialog')
@@ -168,7 +193,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     const services=options({'':'Any',...types})
     const library=kind=>'<label>Saved '+kind+'<select data-lib="'+kind+'"><option value="">Choose…</option>'+options(Object.fromEntries(data.library.filter(x=>x.kind===kind).map(x=>[x.id,x.title])))+'</select></label>'
     const d=open('<form><div class="journeyRow"><h2>New campaign</h2>'+button('Close','close')+'</div>'+
-      '<label>Name<input name="title" required maxlength="90"></label>'+
+      '<input type="hidden" name="occasion"><label>Name<input name="title" required maxlength="90"></label>'+
       '<h3>1 · Audience</h3>'+library('segment')+
       '<div class="pair"><label>Has service<select name="has">'+services+'</select></label><label>Exclude service<select name="lacks">'+services+'</select></label></div>'+
       '<details><summary>Refine audience</summary>'+
@@ -180,6 +205,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       '<div class="pair"><label><input type="checkbox" name="email" checked> Email</label><label><input type="checkbox" name="smsOn"> SMS</label></div>'+
       '<div data-email><label>Subject<input name="subject" maxlength="160"></label><label>Email body<textarea name="body" maxlength="1200"></textarea></label></div>'+
       '<div data-sms><label>SMS<textarea name="sms" maxlength="1000"></textarea></label><small></small></div>'+
+      '<details><summary>Discount proposal</summary><label>Discount %<input type="number" name="discount" min="0" max="99" value="0"></label><small>Planning only. No price changes. Scheduling is blocked until checkout supports the offer.</small></details>'+
       '<h3>3 · Schedule</h3><div class="pair"><label>Starts in Baku<input type="datetime-local" name="start" required></label><label>Repeat<select name="schedule">'+options({once:'Once',daily:'Daily',weekly:'Weekly',monthly:'Monthly',annual:'Annually'})+'</select></label></div>'+
       '<details><summary>Preview message</summary><div data-message></div></details><p role="status"></p><div class="pair">'+button('Check audience','preview')+button('Save draft','save')+'</div><details><summary>Reuse under this name</summary>'+button('Save audience','segment')+button('Save template','template')+'</details></form>')
     const form=d.querySelector('form'),f=form.elements
@@ -208,23 +234,48 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     if(action==='close')return d.close()
     if(action==='metric'){metric=b.dataset.key;page=0;return render()}
     if(action==='medium'){medium=b.dataset.key;page=0;return render()}
-    if(action==='show'){view=b.dataset.view;page=0;return render()}
+    if(action==='show'){
+      if(b.dataset.view==='opportunities'){
+        busy=true;b.disabled=true
+        try{growth=await api({action:'growth'})}
+        catch{root.querySelector('[role=alert]').textContent='Cannot load account evidence. Please try again.';return}
+        finally{busy=false;b.disabled=false}
+      }
+      view=b.dataset.view;page=0;return render()
+    }
+    if(action==='filterOffers'){product=b.dataset.key;page=0;return render()}
+    if(action==='occasion')return compose(displayed[id])
+    if(action==='prepareOffer')return compose(offerDraft(displayed[id]))
     if(action==='next'||action==='back'){page+=action==='next'?1:-1;return render()}
     if(action==='create'||action==='copy')return compose(p?.definition||{schedule:id?'weekly':'once'})
     const title=text=>line(text,'',button('Close','close'))
+    if(action==='supportPlans'){
+      const s=growth.support
+      return open(title('Technical support')+line(s.paying+' paying customers',s.renewed+' have renewed · '+s.cancelled30+' cancellations in 30 days')+
+        s.plans.map(p=>line(planNames[p.key]||p.key,p.monthly+' AZN monthly · '+p.annual+' AZN annually',badge(p.accounts+' customers'))).join('')+
+        '<p>Active subscriptions with matching approved payments. '+s.unmatched+' unmatched subscriptions excluded.</p>')
+    }
+    if(action==='offer'){
+      const x=displayed[id]
+      return open(title(account(x.account))+line(types[x.product],reasons[x.reason][0])+
+        line('Active services',x.active.map(k=>types[k]).join(' · '))+
+        '<div class="messageSample"><small>Question to start with</small>'+h(reasons[x.reason][1])+'</div>'+
+        '<p>The customer may already use another provider. Check audience permissions before outreach.</p>'+
+        button('Create draft','prepareOffer',id))
+    }
     if(action==='plan'){
       const def=p.definition
       return open(title(def.title)+line('Schedule',p.status+' · '+def.schedule+' · '+def.start.replace('T',' ')+' Baku')+
-        campaignText(def)+'<div class="journeyActions">'+button('Copy','copy',id)+(data.owner&&p.status!=='cancelled'?
+        campaignText(def)+(def.discount?line('Proposed discount',def.discount+'% · Not applied'):'')+'<div class="journeyActions">'+button('Copy','copy',id)+(data.owner&&p.status!=='cancelled'?
         button(p.status==='scheduled'?'Pause':p.status==='paused'?'Resume':'Schedule',p.status==='scheduled'?'paused':'scheduled',id)+button('Cancel','cancelled',id):'')+'</div>')
     }
     if(action==='rule'){
       const [key,days]=Object.entries(data.offsets)[id]
-      const popup=open(title(types[key]+' reminder')+badge('Sample · Not sent','shadow')+
-        '<p>Example using example.az. Choose a reminder to see its wording.</p>'+
+      const popup=open(title(types[key]+' reminder')+badge('Template','shadow')+
+        '<p>Select a customer under Unsent previews to see their service.</p>'+
         '<div class="journeyActions">'+days.map(day=>button(day+' '+(day===1?'day':'days')+' before','offset',day)).join('')+'</div><div data-sample></div>')
       const sample=day=>{
-        popup.querySelector('[data-sample]').innerHTML=campaignText(sampleCopy(key,day))
+        popup.querySelector('[data-sample]').innerHTML=['email','sms'].map(k=>reminder(data.templates?.[key]?.[day],k)).join('')
         popup.querySelectorAll('[data-cmd=offset]').forEach(node=>node.setAttribute('aria-pressed',String(Number(node.dataset.index)===day)))
       }
       popup.querySelector('.journeyActions').onclick=event=>{
@@ -272,15 +323,22 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         }
         return
       }
-      const bakuDay=seconds=>Math.floor((seconds+14400)/86400)
-      const days=bakuDay(byDeal.get(x.deal)?.expires)-bakuDay(x.due)
-      const example=x.state==='shadow'&&data.offsets[product]?.includes(days)?
-        '<p>Sample wording for this reminder</p>'+campaignText({...sampleCopy(product,days),channels:[x.channel]}):''
+      if(x.state==='shadow'){
+        const popup=open(title(account(x.account))+badge('Not sent','shadow')+'<div data-reminder role="status">Checking the service…</div>')
+        const slot=popup.querySelector('[data-reminder]')
+        try{
+          const {preview}=await api({action:'expiryPreview',id:x.id})
+          if(!popup.open||!slot.isConnected)return
+          if(!preview){slot.textContent='This order changed or the original service could not be verified. No message is scheduled.';return}
+          slot.innerHTML=line(types[preview.product]+' · '+date(x.due)+' Baku','Expiry · '+preview.expires)+
+            (preview.historical?'<p>Past reminder. Wording as of '+h(preview.date)+'.</p>':'')+
+            reminder(preview,preview.channel)+'<small>Tracking is added only when sending. This preview is inactive.</small>'
+        }catch{slot.innerHTML='<p>Could not verify the service.</p>'+button('Try again','entry',id)}
+        return
+      }
       return open(title(account(x.account))+badge(label,x.state)+'<p>'+description+'</p>'+
-        line(channel[x.channel],(x.source==='alert'?'Alert':'Satis')+' · '+date(x.at||x.updated||x.due)+' Baku')+
-        (def?campaignText({...def,channels:[x.channel]}):example?example:x.state==='shadow'&&data.offsets[product]?
-        line(types[product]+' reminder','Scheduled for '+date(x.due)+' Baku',button('Preview message','rule',Object.keys(data.offsets).indexOf(product))):
-        '<p>The original message text is unavailable in this record.</p>'))
+        line(channel[x.channel],'Satis · '+date(x.at||x.updated||x.due)+' Baku')+
+        (def?campaignText({...def,channels:[x.channel]}):'<p>See Results for saved reminder messages.</p>'))
     }
     if(action==='view'){
       const x=data.pending.find(x=>x.id===id),def=data.plans.find(y=>y.id===x.plan)?.definition
@@ -297,7 +355,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       delete plan.email
       delete plan.smsOn
       plan.channels=[...(f.email.checked?['email']:[]),...(f.smsOn.checked?['sms']:[])]
-      for(const k of ['minimumAge','purchaseDays','cooldown'])plan[k]=Number(plan[k])
+      for(const k of ['minimumAge','purchaseDays','cooldown','discount'])plan[k]=Number(plan[k])
       for(const k of ['include','exclude'])plan[k]=ids(plan[k])
       payload.plan=plan
     }
@@ -327,6 +385,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     busy=true
     try{
       data=await api()
+      if(view==='opportunities')growth=await api({action:'growth'})
       const folded=root.querySelector('.journeySteps')?.open
       render()
       if(folded)root.querySelector('.journeySteps').open=true

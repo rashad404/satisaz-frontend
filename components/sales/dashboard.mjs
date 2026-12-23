@@ -271,7 +271,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
       page=Math.max(0,Math.min(page,Math.ceil(items.length/size)-1))
       const content=items.slice(page*size,page*size+size).map(x=>{
         const timing=queueTiming(x,board.now)
-        const action=x.ready?'View draft':x.title
+        const action=x.ready?(x.signup?x.title:'View draft'):x.title
         const service=x.need==='Unclear'?products[x.product]||'Sayt.az':x.need
         return `<button class="deal priorityRow" ${x.deal?'data-id="'+x.deal+'"':'data-visitor="'+esc(x.account)+'"'}>
           <span class="queueName" data-initials="${esc(board.names?.[x.account]?.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase('az')||'#')}" title="${esc(customer(x.account))} · #${esc(x.account)}">${esc(customer(x.account))}</span>
@@ -346,7 +346,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     const info=describe(item)
     const renewals=item.decision?.renewals??item.facts?.recentOrders?.filter(v=>v===item.product+':renew').length??0
     const expiry=item.expires&&['lapsed','expiring'].includes(item.stage)
-    const step=info.title+' · '+info.instruction
+    const step=[info.title,info.instruction].filter(Boolean).join(' · ')
     const intent={high:'High',medium:'Medium',low:'Low',unclear:'Unclear'}[info.likelihood]||'Unscored'
     return `<section class="priorityBrief">
       <div class="briefMetrics">
@@ -394,7 +394,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
       ${!brief||r.won?r.stage==='opportunity'?'':`<p>${esc(summary(r))}</p>`:''}
       ${brief}<div data-customer>Loading customer…</div>
       ${r.hold?`<div class="notice">On hold. ${esc(hold(r))}</div>`:''}
-      ${r.won||r.hold?'':`<form><h3>Follow-up task</h3>
+      ${r.won||r.hold||priorityFor(r.account)?.signup?.ready?'':`<form><h3>Follow-up task</h3>
         <label>Assigned to<select name="owner" ${board.manager?'':'disabled'}>${options({'':'Unassigned',...board.agents},r.owner??'')}</select></label>
         <label>Task status<select name="status">${options({open:'To do',working:'In progress',done:'Done'},r.status)}</select></label>
         <label>Next action<select name="nextAction">${options(actions,r.nextAction)}</select></label>

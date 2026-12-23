@@ -30,11 +30,21 @@ const decisions={
 }
 const labels={hosting:'Hosting',domain:'Domain',email:'Business email',support:'Technical support',website:'Website',general:'Unclear',browsing:'Browsing',unclear:'Unclear',payment:'Payment',problem:'Service issue',renewal:'Renewal',declined:'Contact declined'}
 const reasons={visit:'Page view',opportunity:'Registration or interest',abandoned:'Checkout inactive for at least an hour',checkout:'Checkout in progress',expiring:'Expiry approaching',lapsed:'Past expiry',won:'Purchased',recovered:'Renewed'}
-export const filters={'':'All priorities',review:'Needs you',ready:'Awaiting approval',support:'Support first',checkout:'Checkout',renewal:'Renewal',verify:'Exceptions',interest:'Potential interest',quiet:'No outreach'}
+export const filters={'':'All priorities',signup:'New registrations',review:'Needs you',ready:'Awaiting approval',support:'Support first',checkout:'Checkout',renewal:'Renewal',verify:'Exceptions',interest:'Potential interest',quiet:'No outreach'}
+const checkoutSteps={
+  configuration:'Configuration',review:'Order review',balance:'Balance top-up',profile:'Account details',
+  hosting_required:'Hosting needed',hosting_pending:'Hosting pending',hosting_check:'Hosting check',
+  nameservers:'Nameservers',order_unconfirmed:'Order unconfirmed',unknown:'Checkout'
+}
+const checkoutStatus={
+  waiting:'Still shopping',handled:'Already handled',expired:'Follow-up window closed',
+  unverified:'Account unverified',support:'Support first',purchased:'Purchase recorded',pending:'Payment pending',
+  uncertain:'Check order status',multiple:'Multiple orders',no_request:'No matching request',missing_contact:'Contact unavailable'
+}
 export function describe(item){
   const {state,stage,analysis,facts,decision}=item
   const review=['support','verify'].includes(state)
-  const ready=!!item.deal&&!!facts&&(!analysis||!!analysis.draft)&&(
+  const ready=item.signup?!!item.signup.ready:!!item.deal&&!!facts&&(!analysis||!!analysis.draft)&&(
     (state==='renewal'&&decision?.code==='recovery'&&stage==='lapsed')||
     (state==='checkout'&&stage==='abandoned')||(state==='interest'&&!!analysis?.draft))
   const specific=decision?.state===state?decisions[decision.code]:null
@@ -47,20 +57,37 @@ export function describe(item){
     instruction=decision.funded?'Balance covers the next term.':'Top-up needed for the next term.'
   }
   const label=labels[item.product]||'Unclear'
-  const need=state==='support'?'Support':decision||state==='renewal'?label+' renewal':labels[analysis?.intent]||label
+  const need=item.signup?'New signup'+(item.signup.topic!=='general'?' · '+(labels[item.signup.topic]||label):''):state==='support'?'Support':decision||state==='renewal'?label+' renewal':labels[analysis?.intent]||label
   const reason=facts?.unanswered?'Unanswered Satis conversation':decision?.code==='open_ticket'?'Open support ticket':state==='support'?'Issue mentioned in chat':
     decision?.code==='extended'?'Expiry updated':(reasons[stage]||'Activity')+(item.product!=='general'?' · '+label:'')
   const likelihood=analysis?.likelihood||'unscored'
   const priority={support:110,checkout:70,renewal:65,verify:100,interest:45,wait:25,browse:15,complete:10,done:5,hold:0}[state]||0
   const score=priority+(likelihood==='high'?8:0)
   const mayDraft=!!facts&&(['checkout','interest'].includes(state)||ready)
-  const outcome={skipped:'Skipped by owner',accepted:'Accepted for sending',pending:'Sending',unknown:'Delivery uncertain'}[item.approval]
+  if(item.recovery&&!item.approval){
+    const step=checkoutSteps[item.recovery.step]||'Checkout'
+    const canReview=ready&&!review&&state==='checkout'&&item.recovery.status==='requested'
+    title=canReview?({email:'Review email',whatsapp:'Review WhatsApp',call:'Call guide'}[item.signup.channel]):
+      state==='support'?'Support first':state==='hold'?'On hold':checkoutStatus[item.recovery.status]||
+      (item.mode==='failed'?'Draft unavailable':analysis?'No outreach':'Preparing draft')
+    const reason='Last checkout screen · '+step
+    return {review,ready:canReview,title,need:label+' · '+step,reason,likelihood,score:canReview?94:score,mayDraft:canReview,
+      instruction:reason}
+  }
+  if(item.signup&&!item.approval){
+    const choice={email:'Email',whatsapp:'WhatsApp',call:'Call'}[item.signup.channel]
+    const status={waiting:'Waiting for 45 min',handled:'Already handled',expired:'First week ended',support:'Support first',purchased:'Already purchased',no_request:'No help requested',identity:'Registration unverified',missing_contact:'No valid contact'}
+    title=ready?choice+' requested':status[item.signup.status]||(review?'Support first':state==='hold'?'On hold':item.mode==='failed'?'Draft unavailable':analysis?'No outreach':'Preparing draft')
+    instruction=ready?'Aysel prepared a reply for your approval.':''
+    return {review,ready,title,need,reason,likelihood,score:ready?95:score,mayDraft:ready,instruction}
+  }
+  const outcome={preview:'Tested · Not sent',prepared:'Approved for handoff',skipped:'Skipped by owner',accepted:'Accepted for sending',pending:'Sending',unknown:'Delivery uncertain'}[item.approval]
   if(outcome&&!review&&state!=='hold')return {review:item.approval==='unknown',ready:false,title:outcome,need,reason,likelihood,score:5,mayDraft:false,instruction:item.approval==='unknown'?'Check delivery history. Do not resend.':'No further action.'}
   return {review,ready,title,need,reason,likelihood,score,mayDraft,instruction}
 }
 export function rank(items,filter,cutoff){
   return items.map(item=>({...item,...describe(item)}))
-    .filter(x=>x.at>=cutoff&&(!filter||x.state===filter||(filter==='review'&&x.review)||(filter==='ready'&&x.ready)||(filter==='quiet'&&['hold','wait','complete','done','browse'].includes(x.state))))
+    .filter(x=>x.at>=cutoff&&(!filter||(filter==='signup'&&x.signup&&!x.recovery)||(filter==='checkout'&&x.recovery)||x.state===filter||(filter==='review'&&x.review)||(filter==='ready'&&x.ready)||(filter==='quiet'&&['hold','wait','complete','done','browse'].includes(x.state))))
     .sort((a,b)=>b.score-a.score||(a.stage==='lapsed'&&b.stage==='lapsed'?b.expires-a.expires:
       (a.expires||Infinity)-(b.expires||Infinity))||b.at-a.at)
 }

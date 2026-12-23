@@ -74,6 +74,32 @@ const assert=require('node:assert/strict')
    assert.equal(target.searchParams.get('text'),'Draft & review')
    assert.deepEqual(errors,[])
    console.log(width,'one-click email and SMS, double taps, guide and WhatsApp hold passed without dispatch')
+   await p.goto('http://localhost/')
+   await p.evaluate(async()=>{
+     const {showCustomer}=await import('/customer.mjs')
+     const deal={account:'1',id:1,version:1,stage:'opportunity',product:'general'}
+     const profile={account:'1',email:'demo@example.invalid',phone:'994500000000',visits:[],conversations:[],services:{}}
+     const signup={channel:'email',topic:'hosting',draft:'Hostinq seçməyə kömək edək?'}
+     const data={version:1,profile,signup,contactKey:'fixture',canApprove:true,recommendedChannel:'email',channels:{email:'live'}}
+     document.querySelector('dialog').showModal()
+     window.calls=[]
+     showCustomer(document.querySelector('#box'),data,deal,false,async(path,opt)=>{
+       window.calls.push(JSON.parse(opt.body));return Response.json({status:'accepted'})
+     })
+   })
+   assert.equal(await p.locator('[data-channel]').count(),1)
+   assert.match(await subject.inputValue(),/Hostinq/)
+   assert.match(await text.inputValue(),/Hostinq seçməyə/)
+   assert.equal(await p.evaluate(()=>window.calls.length),0)
+   await text.fill('Salam! Hostinq seçimində sizə kömək edək?')
+   await send.evaluate(b=>{b.click();b.click()})
+   await p.getByText(/Accepted for sending/).waitFor()
+   const approvals=await p.evaluate(()=>window.calls)
+   assert.equal(approvals.length,1)
+   assert.equal(approvals[0].body,'Salam! Hostinq seçimində sizə kömək edək?')
+   assert.equal(approvals[0].decision,'approve')
+   assert.deepEqual(errors,[])
+   console.log(width,'registration approval and edited message passed')
    await p.close()
   }
  }finally{await browser.close()}

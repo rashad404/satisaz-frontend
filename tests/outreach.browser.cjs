@@ -10,11 +10,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   p.on('pageerror',e=>errors.push(e.message))
   await p.route('**/*',route=>{
     const file=new URL(route.request().url()).pathname.slice(1)
-    if(!file)return route.fulfill({contentType:'text/html',body:`<style>body{margin:0}</style><link rel="stylesheet" href="/dashboard.css"><div class="salesdesk"><div id="root"></div></div>
+    if(!file)return route.fulfill({contentType:'text/html',body:`<meta charset="utf-8"><style>body{margin:0}</style><link rel="stylesheet" href="/dashboard.css"><div class="salesdesk"><div id="root"></div></div>
       <script type="module">import {mountOutreach} from '/outreach.mjs'
-      const data={plans:[],pending:[],history:[{account:1,channel:'email',at:1800000000,source:'alert',state:'accepted',original:'alert:delivery-51'},{account:2,channel:'sms',at:1800000000,source:'alert',state:'failed'}],recent:[1,2].map(id=>({id,account:1,deal:5,due:1800000000,channel:'sms',kind:'expiry',state:'shadow'})),library:[],offsets:{domain:[7,1],hosting:[3,1]},owner:true}
+      const templates={domain:{1:{body:'1 günə',subject:'Renewal'},7:{body:'7 günə',subject:'Renewal'}}}
+      const data={templates,plans:[],pending:[],history:[{account:1,channel:'email',at:1800000000,source:'alert',state:'accepted',original:'alert:delivery-51'},{account:2,channel:'sms',at:1800000000,source:'alert',state:'failed'}],recent:[1,2].map(id=>({id,account:1,deal:5,due:1800000000,channel:'sms',kind:'expiry',state:'shadow'})),library:[],offsets:{domain:[7,1],hosting:[3,1]},owner:true}
       window.show=tab=>mountOutreach(document.querySelector('#root'),async(path,options)=>{
         const {action,plan,event}=JSON.parse(options.body||'{}')
+        if(action==='expiryPreview')return Response.json({preview:{product:'hosting',channel:'sms',button:'Hostinqi yenilə',url:'https://sayt.az/hostinqi-yenile',body:'studio.invalid üçün hostinqin müddəti 1 günə bitir.',expires:'2026-12-24'}})
         if(action==='original'){
           if(event!=='alert:delivery-51')throw Error('unknown event')
           return Response.json({original:{subject:'Renewal notice',body:'Salam! <b>Example</b>',state:'sent'}})
@@ -38,6 +40,11 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await p.keyboard.press('Escape')
   assert.equal(await p.getByText('Not sent',{exact:true}).count(),1)
   assert.equal(await p.locator('[data-view=alert]').count(),1)
+  await cmd('entry')
+  await p.locator('dialog').getByText(/studio.invalid/).waitFor()
+  assert.equal(await p.locator('dialog a').count(),0)
+  assert.doesNotMatch(await p.locator('dialog').innerText(),/example.az/)
+  await p.keyboard.press('Escape')
   await p.locator('[data-view=alert]').click()
   await p.locator('[data-cmd=entry]').first().click()
   await p.getByText('Renewal notice').waitFor()
