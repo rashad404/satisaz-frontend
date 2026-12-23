@@ -116,6 +116,18 @@ board.anonymous=[[{page:'/web-hosting',at:now-180}]]
   assert.equal(await p.locator('[data-queue=ready]').getAttribute('aria-pressed'),'true')
   await p.locator('[data-queue=""]').click()
   assert.equal(await queue.count(),3)
+  assert.equal(await p.locator('.mast > b').count(),1)
+  await p.evaluate(async()=>{
+    const {mountSales}=await import('/dashboard.mjs')
+    const root=document.createElement('div')
+    root.id='embedded'
+    document.body.replaceChildren(root)
+    mountSales(root,async()=>Response.json(window.previewBoard),{standalone:false})
+  })
+  assert.equal(await p.locator('#embedded .mast > b').count(),0)
+  assert(await p.locator('#embedded #brand').isVisible())
+  assert.equal(await p.locator('#embedded #brand').evaluate(el=>getComputedStyle(el).borderLeftWidth),'0px')
+  assert(await p.locator('#embedded #refresh').isVisible())
   assert.deepEqual(errors,[])
   console.log(width,'priority order, search filter, details, draft and navigation passed')
   await p.close()

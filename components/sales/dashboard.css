@@ -172,7 +172,9 @@
   & #deskLinks button{display:block;text-align:left;width:100%;border:0}
   & .mast b{font-size:24px;letter-spacing:-1px;white-space:nowrap}
   & .mast em,& .mast b span{color:#84e5bd;font-style:normal}
-  & .mast strong{border-left:1px solid #49636a;padding-left:20px;font-weight:500}
+  & .mast strong{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .mast b + strong{border-left:1px solid #49636a;padding-left:20px}
+  & .mast:not(:has(> b)) strong{max-width:55%}
   & #mode{color:#c4e8d8;background:#24474a;padding:5px 11px;border-radius:30px;font-size:13px}
   & .salesTheme{display:grid;place-items:center;width:40px;height:40px;padding:0;flex:none}
   & .access .salesTheme{float:right}
@@ -379,7 +381,7 @@
   .salesdesk .detail{padding-inline:14px}
   .salesdesk .client dl div{grid-template-columns:98px minmax(0,1fr)}
   .salesdesk .mast{gap:8px}
-  .salesdesk .mast strong{display:none}
+  .salesdesk .mast b + strong{display:none}
   .salesdesk .mast #mode{display:none}
   .salesdesk .mast #refresh{font-size:0;gap:0;width:40px;justify-content:center;padding:0}
   .salesdesk main{padding:20px 0}

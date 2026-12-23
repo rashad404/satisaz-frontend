@@ -67,7 +67,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
   root.innerHTML=`<div class="saleswrap" data-initial="loading"><div class="mast">
     <button class="deskMenu" popovertarget="deskLinks" aria-label="Workspace menu" hidden><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg></button>
     <div id="deskLinks" popover></div>
-    <b><em>◢</em> satis<span>.az</span></b><strong id="brand">Sales</strong><span id="mode"></span><button aria-label="Refresh sales" id="refresh">${icon('refresh')} Refresh</button></div>
+    ${standalone?'<b><em>◢</em> satis<span>.az</span></b>':''}<strong id="brand">Sales</strong><span id="mode"></span><button aria-label="Refresh sales" id="refresh">${icon('refresh')} Refresh</button></div>
     <main><nav id="areas" aria-label="Sales views"></nav><header><div><h1>Follow-ups</h1><small id="queueLead"></small></div>
     <label>Period <select id="range"><option value="0">All records</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label></header>
     <div role="alert" id="error"></div><div id="stats"></div>
