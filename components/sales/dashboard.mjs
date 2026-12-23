@@ -1,4 +1,5 @@
 import {mountOutreach} from './outreach.mjs'
+import {mountApprovals} from './approvals.mjs'
 import {cartEvents,report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
 import {actions,outcomes,showCustomer} from './customer.mjs'
 import {describe,evidenceLines,filters,rank} from './priorities.mjs'
@@ -154,6 +155,11 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
   }
   function operations(){
     if(tab==='inspector')return inspector()
+    if(tab==='approvals'&&board.canApprove){
+      const panel=document.createElement('div')
+      $('#results').replaceChildren(panel)
+      return mountApprovals(panel,dialog,request,esc,products,approvalAccount)
+    }
     if(!board.sample&&['growth','automations'].includes(tab)){
       const panel=document.createElement('div')
       $('#results').replaceChildren(panel)
@@ -224,12 +230,13 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     $('#brand').textContent=board.workspace
     $('#mode').textContent=board.sample?'Sample data':board.local?'Local Sayt data':board.manager?'Workspace':'My assignments'
     $('#stamp').textContent=['growth','automations'].includes(tab)?'':'Updated '+date(board.now)
-    const special=['review','growth','legacy','automations','inspector'].includes(tab)
+    if(tab==='approvals'&&!board.canApprove)tab=salesHome(board)
+    const special=['review','growth','legacy','automations','inspector','approvals'].includes(tab)
     const home=salesHome(board)
     $('#policy').textContent=board.local||board.sample?'Local preview · No messages sent':special?'':'Sales follow-ups require owner approval.'
     $('.deskMenu').hidden=!standalone||!board.manager
     $('#deskLinks').innerHTML=standalone&&board.manager?`<button data-tab="${home}">Sales</button><button data-tab="review">Inbox · Support review</button><button data-tab="growth">${board.sample?'Campaign drafts':'Campaigns'}</button>${board.sample?'':'<button data-tab="automations">Automations</button>'}`:''
-    const views={[home]:'Sales',...(home!=='activity'&&board.visitors?{activity:'Activity'}:{})}
+    const views={[home]:'Sales',...(board.canApprove?{approvals:'Approvals'}:{}),...(home!=='activity'&&board.visitors?{activity:'Activity'}:{})}
     const more=Object.fromEntries(Object.entries(tabs).filter(([key])=>key!==home))
     $('#areas').innerHTML=Object.entries(views).map(([key,label])=>
       `<button data-tab="${key}" aria-pressed="${tab===key}">${label}</button>`).join('')+
@@ -453,7 +460,9 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
       if(!disposed){$('#refresh').disabled=false;if(dialog.querySelector('.save'))dialog.querySelector('.save').disabled=false}
     }
   }
-  function navigate(next,dueOnly=false){
+  let approvalAccount=''
+  function navigate(next,dueOnly=false,account=''){
+    approvalAccount=account
     tab=next
     page=0;owner='';search=''
     status=tab==='priority'?(board.canApprove&&!dueOnly?'ready':'review'):tab==='tasks'&&dueOnly?'due':''
@@ -465,13 +474,17 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     if(!btn)return
     const d=btn.dataset
     if(btn.id==='refresh'){
-      const panel=root.querySelector('.journeys')
+      const panel=root.querySelector('.journeys,.approvalQueue')
       if(!panel?.refresh)return load()
       btn.disabled=true
       return panel.refresh().finally(()=>{btn.disabled=false})
     }
     if(d.queue!==undefined){status=d.queue;page=0;draw();return}
     if(d.close!==undefined)return dialog.close()
+    if(d.approvals&&board.canApprove){
+      dialog.close()
+      return navigate('approvals',false,d.approvals)
+    }
     if(d.turn)return inspectTurn(d.turn)
     if(d.flag)return inspectTurn(selected.id,d.flag==='on')
     if(d.flagged){flaggedOnly=!flaggedOnly;btn.setAttribute('aria-pressed',String(flaggedOnly));return renderTurns()}
@@ -522,6 +535,6 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
   })
   dialog.onclose=()=>{if(!dialog.open){selected=null;dialog.replaceChildren()}}
   load()
-  const timer=setInterval(()=>{if(!document.hidden&&!dialog.open&&!['growth','automations','legacy'].includes(tab))load()},60000)
+  const timer=setInterval(()=>{if(!document.hidden&&!dialog.open&&!['growth','automations','legacy','approvals'].includes(tab))load()},60000)
   return ()=>{disposed=true;disposeTheme();clearInterval(timer);root.removeEventListener('click',click);root.replaceChildren()}
 }

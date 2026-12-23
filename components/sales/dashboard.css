@@ -1,3 +1,32 @@
+.salesdesk .approvalQueue{padding:clamp(12px,2vw,24px);overflow-wrap:anywhere}
+.salesdesk .approvalHead,.salesdesk .approvalScopes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.salesdesk .approvalHead>div{margin-right:auto}
+.salesdesk .approvalHead h2{font-size:21px;line-height:1.2;margin:0 0 4px}
+.salesdesk .approvalHead :is(input,select){font-size:14px;max-width:100%;min-width:0}
+.salesdesk .approvalScopes{gap:4px;margin:16px 0 8px}
+.salesdesk .approvalScopes button{border:0;padding:8px 10px;min-height:38px;font-size:14px;color:var(--muted)}
+.salesdesk .approvalScopes [aria-pressed=true]{background:var(--wash);color:var(--accent);font-weight:600}
+.salesdesk .approvalQueue .approvalRow{display:grid;align-items:center;grid-template-columns:1fr 1.5fr 130px 12px;gap:14px;text-align:left;width:100%;font-size:14px;padding:14px 10px;border:none;border-top:1px solid var(--line);border-radius:0}
+.salesdesk .approvalRow b{font-weight:500}
+.salesdesk .approvalRow small,.salesdesk .approvalEditor small,.salesdesk .approvalHead small{display:block;color:var(--muted);font-size:13px}
+.salesdesk .approvalQueue button.approvalRow:hover{background:var(--wash)}
+.salesdesk .approvalRow span:nth-child(4){color:var(--accent);font-size:21px}
+.salesdesk .approvalEditor{overflow-wrap:anywhere}
+.salesdesk .approvalEditor .notice{margin-top:16px}
+.salesdesk .approvalEditor :is(textarea,input){border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--ink);background:var(--paper);font:inherit;resize:vertical;width:100%;min-width:0}
+.salesdesk .approvalEditor [role=status]:not(:empty){margin:12px 0;font-weight:600}
+.salesdesk .approvalEditor a{color:var(--accent);text-decoration:underline}
+.salesdesk .approvalEditor .approvalActions{padding:12px 0;position:sticky;bottom:0;background:var(--paper)}
+.salesdesk .approvalEditor [data-approve]{background:#096b5b;color:white;flex:1;font-weight:600}
+@container(max-width:720px){
+  .salesdesk .approvalHead>div{width:100%}
+  .salesdesk .approvalHead :is(input,select){flex:1;width:45%;padding-inline:7px}
+  .salesdesk .approvalScopes button{padding-inline:7px;font-size:13px}
+  .salesdesk .approvalQueue .approvalRow{grid-template-columns:1fr auto;gap:7px;padding:14px 0}
+  .salesdesk .approvalRow span:nth-child(2){grid-column:1/-1;grid-row:2}
+  .salesdesk .approvalRow span:nth-child(3){text-align:right}
+  .salesdesk .approvalRow span:nth-child(4){display:none}
+}
 .salesdesk .journeys dialog.renewalDialog{
   inset:0;margin:auto;width:min(500px,calc(100% - 28px));height:fit-content;max-height:calc(100dvh - 36px);
   border:1px solid var(--line);border-radius:22px;background:var(--wash);box-shadow:0 22px 85px #041f3040;

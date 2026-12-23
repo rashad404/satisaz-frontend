@@ -100,6 +100,28 @@ const assert=require('node:assert/strict')
    assert.equal(approvals[0].decision,'approve')
    assert.deepEqual(errors,[])
    console.log(width,'registration approval and edited message passed')
+   await p.evaluate(async()=>{
+     const {showCustomer}=await import('/customer.mjs')
+     const profile={account:'1',phone:'994500000000',visits:[],conversations:[],services:{}}
+     const data={version:1,profile,canApprove:true,recommendedChannel:'whatsapp'}
+     const deal={account:'1',id:1,version:1,stage:'lapsed',product:'hosting'}
+     showCustomer(document.querySelector('#box'),data,deal,false)
+   })
+   await p.locator('[data-approvals="1"]').waitFor()
+   assert.equal(await p.locator('[data-channel=whatsapp],a[href*="wa.me"]').count(),0)
+   await p.evaluate(async()=>{
+     const {showCustomer}=await import('/customer.mjs')
+     const profile={account:'1',phone:'994500000000',visits:[],conversations:[],services:{}}
+     const signup={channel:'whatsapp',topic:'hosting',draft:'Kömək lazımdır?'}
+     const data={version:1,profile,signup,contactKey:'fixture',canApprove:true,recommendedChannel:'whatsapp',channels:{whatsapp:'live'}}
+     const deal={account:'1',id:1,version:1,stage:'opportunity',product:'hosting'}
+     showCustomer(document.querySelector('#box'),data,deal,false,async()=>Response.json({status:'prepared'}))
+   })
+   await text.fill('Approved text')
+   await send.click()
+   const handoff=p.getByRole('link',{name:'Open WhatsApp'})
+   assert.equal(new URL(await handoff.getAttribute('href')).searchParams.get('text'),'Approved text')
+   assert.deepEqual(errors,[])
    await p.close()
   }
  }finally{await browser.close()}

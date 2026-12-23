@@ -84,7 +84,8 @@ export function showCustomer(box,data,deal,sample,request){
   }
   const total=services.reduce((n,[,v])=>n+v.total,0)
   const message=signup?.draft||(priority?.analysis?priority.analysis.draft:suggestions[deal.stage])
-  const drafts=!held&&message?contactDrafts(signup?{...deal,product:signup.topic}:deal,p,message):null
+  const personalize=!sample&&!signup&&deal.stage!=='expiring'
+  const drafts=!personalize&&!held&&message?contactDrafts(signup?{...deal,product:signup.topic}:deal,p,message):null
   if(signup&&drafts){
     if(signup.subject)drafts.subject=signup.subject
     if(signup.channel==='whatsapp')drafts.whatsapp='Salam! '+signup.draft.replace(/^Salam[.!]?\s*/iu,'')
@@ -97,7 +98,7 @@ export function showCustomer(box,data,deal,sample,request){
     ${data.practice?'<small>Practice account · No messages leave this page.</small>':links?external(links.user,'Open customer in Sayt.az admin'):sample?'':'<small>Live admin link unavailable for this local record.</small>'}
     <dl>${row('Phone',p.phone)}${row('Email',p.email)}${row('Profile location',addr(p))}${row('Registered',p.registered?.slice(0,10))}</dl>
     <small>${data.practice||sample?'Sample profile':'Sayt snapshot'} · ${date(p.asOf)}</small>
-    ${drafts&&!unmatched?`<details class="contact" open><summary>${signup?'Aysel · Requested follow-up':'Contact options'}</summary>
+    ${personalize?(data.canApprove?`<button type="button" data-approvals="${esc(deal.account)}">View follow-up approvals</button>`:'<small>Follow-ups require owner approval.</small>'):drafts&&!unmatched?`<details class="contact" open><summary>${signup?'Aysel · Requested follow-up':'Contact options'}</summary>
       <div class="channels">${(signup?[signup.channel]:['email','sms','whatsapp','call']).map(k=>`<button type="button" data-channel="${k}">${k==='sms'?'SMS':actions[k]}</button>`).join('')}</div>
       ${!signup&&!sms?'<small>SMS needs an Azerbaijani number starting with +994.</small>':''}
       ${!signup&&!phone?'<small>WhatsApp needs a phone number with a country code.</small>':''}
@@ -153,14 +154,14 @@ export function showCustomer(box,data,deal,sample,request){
       button.setAttribute('aria-pressed',String(key===channel))
       button.disabled=busy||(key==='email'?!email:key==='sms'?!sms:key==='whatsapp'?!phone:false)
     }
-    text.readOnly=subject.readOnly=busy
+    text.readOnly=subject.readOnly=busy||record?.status==='prepared'
     recipient.textContent=delivery?(signup?'Requested · ':channel===data.recommendedChannel?'Suggested · ':'')+'To '+(channel==='email'?p.email:phone):''
     btn.hidden=(!signup&&channel==='call')||skipped||(!sample&&!data.canApprove)
     skip.hidden=sample||skipped||!delivery||!data.canApprove||!available||!!locked
     skip.disabled=busy
     btn.textContent=busy?(delivery?(mode==='preview'?'Checking…':'Sending…'):'Opening…'):channel==='whatsapp'?'Open WhatsApp':
       (mode==='preview'?'Test approval · ':'Approve & send ')+(channel==='sms'?'SMS':'email')
-    if(signup&&!busy)btn.textContent=mode==='preview'?'Test approval':channel==='call'?'Approve call guide':channel==='whatsapp'?'Approve & open WhatsApp':'Approve & send email'
+    if(signup&&!busy)btn.textContent=mode==='preview'?'Test approval':channel==='call'?'Approve call guide':channel==='whatsapp'?'Approve WhatsApp':'Approve & send email'
     btn.disabled=busy||!available||!valid||!!locked
     if(sample)status.textContent=(channel==='sms'?'SMS':actions[channel])+' preview only. Nothing was sent.'
     else if(skipped)status.textContent=messages.skipped
@@ -223,7 +224,14 @@ export function showCustomer(box,data,deal,sample,request){
       busy=false
       if(result==='skipped'||(signup&&result==='preview'))skipped=true
       if(signup||channel!=='whatsapp')results[channel]={status:result,at:Date.now()/1000}
-      if(signup&&result==='prepared'&&channel==='whatsapp'&&box.isConnected&&box.closest('dialog')?.open)location.assign(whatsappLink(phone,text.value))
+      if(signup&&decision==='approve'&&result==='prepared'&&channel==='whatsapp'&&box.isConnected&&box.closest('dialog')?.open){
+        const handoff=document.createElement('a')
+        handoff.href=whatsappLink(phone,text.value.trim())
+        handoff.target='_blank'
+        handoff.rel='noreferrer'
+        handoff.textContent='Open WhatsApp'
+        btn.replaceWith(handoff)
+      }
       if((data.practice&&result==='preview')||(['accepted','skipped','pending','unknown','prepared'].includes(result)&&(signup||channel!=='whatsapp')))
         box.dispatchEvent(new CustomEvent('sales-decision',{bubbles:true,detail:{deal:deal.id,result}}))
       render()
