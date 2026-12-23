@@ -181,7 +181,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     return '<div class="growthPanel"><div><strong>Technical support</strong><small>'+support.paying+' paying customers · Goal '+target+'</small>'+
       '<progress value="'+support.paying+'" max="'+target+'"></progress></div>'+button('View plans','supportPlans')+'</div>'+
       '<div class="journeyActions">'+filters+'</div><small>'+accounts+' accounts checked · Suggestions only</small>'+
-      (permissions?'<small>Verified permissions · Email '+permissions.email+' · SMS '+permissions.sms+' · Birthdays '+permissions.birthdays+'</small>':'')
+      (permissions?'<small>Email audience · '+permissions.email+' · Verified SMS '+permissions.sms+' · Birthdays '+permissions.birthdays+'</small>':'')
   }
   function open(html,preview=false){
     const d=root.querySelector('dialog')
