@@ -71,7 +71,7 @@ export function showCustomer(box,data,deal,sample,request){
   const priority=data.priority
   const signup=data.signup
   const paused=priority&&(!priority.facts||priority.deal!==deal.id||!['checkout','renewal','interest'].includes(priority.state))
-  const held=!!(paused||data.held||deal.hold||deal.won||deal.status==='done'||(deal.stage==='checkout'&&!signup)||data.version!==deal.version)
+  const held=!!(paused||data.held||deal.hold||deal.won||['done','closed'].includes(deal.status)||(deal.stage==='checkout'&&!signup)||data.version!==deal.version)
   const services=Object.entries(p.services)
   const links=adminLinks(p,sample)
   const serviceLinks=(key,item)=>{

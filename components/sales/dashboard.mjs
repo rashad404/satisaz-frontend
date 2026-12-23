@@ -1,13 +1,13 @@
 import {mountOutreach} from './outreach.mjs'
-import {report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
+import {cartEvents,report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
 import {actions,outcomes,showCustomer} from './customer.mjs'
 import {describe,evidenceLines,filters,rank} from './priorities.mjs'
 import {expiryDate,withActivity,followUpTime,queueTiming} from './timing.mjs'
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const products={general:'Sayt.az',domain:'Domain',hosting:'Web hosting',email:'Business email',support:'Technical support',website:'Website'}
-const labels={checkout:'In checkout',abandoned:'Abandoned',lapsed:'Expired',expiring:'Expiring',won:'Won',recovered:'Renewed',open:'To do',working:'In progress',done:'Done',closed:'Closed',blocked:'On hold'}
-const events={interest:'Interest recorded',signup:'Registered',checkout:'Checkout started',renewal:'Renewal review opened',paid:'Purchase confirmed',renewed:'Renewal confirmed',support:'Unresolved support',optout:'Opted out',exception:'Service exception'}
+const labels={payment_pending:'Payment pending',order_review:'Check order',removed:'Removed',unavailable:'Unavailable',credited:'Credited',returned:'Balance restored',fulfilled:'Completed',checkout:'In checkout',abandoned:'Abandoned',lapsed:'Expired',expiring:'Expiring',won:'Won',recovered:'Renewed',open:'To do',working:'In progress',done:'Done',closed:'Closed',blocked:'On hold'}
+const events={...cartEvents,interest:'Interest recorded',signup:'Registered',checkout:'Checkout started',renewal:'Renewal review opened',paid:'Purchase confirmed',renewed:'Renewal confirmed',support:'Unresolved support',optout:'Opted out',exception:'Service exception'}
 const paths={general:'M12 5v14M5 12h14',domain:'M3 12h18M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 3q-8 9 0 18 8-9 0-18',hosting:'M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1',email:'M3 5h18v14H3zM3 6l9 7 9-7',support:'M4 16v-5a8 8 0 0 1 16 0v6q0 4-7 4M4 12h4v6H4zM20 12h-4v6h4z',website:'M3 4h18v16H3zM3 9h18',search:'M17 17l5 5M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14',refresh:'M20 10A8 8 0 1 0 19 17M20 4v6h-6',next:'M9 5l7 7-7 7',chart:'M4 20V10M12 20V4M20 20v-7',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l4 2',check:'M4 12l5 5L20 6',bag:'M3 7h18l-1 14H4zM8 9V6a4 4 0 1 1 8 0v3',close:'M6 6l12 12M18 6 6 18'}
 const icon=name=>'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 const date=t=>new Date(t*1000).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
@@ -250,7 +250,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     const due=r.tasks.filter(x=>x.due<=board.now).length
     $('#stats').innerHTML=[
       exceptions?['priority','clock','Needs you',exceptions.length,'Support and exceptions']:['tasks','clock','Tasks due',due,r.tasks.length+' open tasks'],
-      ['abandoned','bag','Abandoned',r.abandoned.length,'Inactive for at least 1 hour'],
+      ['abandoned','bag','Abandoned',r.abandonedCount,r.abandoned.length>r.abandonedCount?r.abandoned.length+' items · Inactive 1h+':'Inactive for at least 1 hour'],
       ['renewals','refresh','Open renewals',r.renewals.length-r.recovered.length,r.recovered.length+' renewed'],
       ['reports','chart','Conversion',rate(r.won.length,r.fresh.length),r.won.length+' of '+r.fresh.length+' opportunities won']
     ].map(([view,symbol,label,value,hint])=>`<button data-tab="${view}"><span>${icon(symbol)} ${label}</span><b>${value}</b><small>${hint}</small></button>`).join('')
@@ -394,7 +394,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
       ${!brief||r.won?r.stage==='opportunity'?'':`<p>${esc(summary(r))}</p>`:''}
       ${brief}<div data-customer>Loading customer…</div>
       ${r.hold?`<div class="notice">On hold. ${esc(hold(r))}</div>`:''}
-      ${r.won||r.hold||priorityFor(r.account)?.signup?.ready?'':`<form><h3>Follow-up task</h3>
+      ${r.won||r.hold||r.status==='closed'||priorityFor(r.account)?.signup?.ready?'':`<form><h3>Follow-up task</h3>
         <label>Assigned to<select name="owner" ${board.manager?'':'disabled'}>${options({'':'Unassigned',...board.agents},r.owner??'')}</select></label>
         <label>Task status<select name="status">${options({open:'To do',working:'In progress',done:'Done'},r.status)}</select></label>
         <label>Next action<select name="nextAction">${options(actions,r.nextAction)}</select></label>

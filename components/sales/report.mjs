@@ -1,11 +1,18 @@
 export const actionable=r=>['open','working'].includes(r.status)
+export const cartEvents={
+  cart_active:'Cart updated', cart_removed:'Removed from cart', cart_pending:'Checkout submitted',
+  cart_review:'Order needs review', cart_returned:'Balance restored', cart_credited:'Payment credited',
+  cart_unavailable:'Service unavailable', cart_checkFailed:'Availability check failed',
+  cart_funds:'Balance shortfall', cart_expired:'Payment window expired', cart_declined:'Card declined',
+  cart_purchased:'Order recorded', cart_fulfilled:'Order completed without charge'
+}
 export function activityFeed(board,days=0){
   const feed=(board.ledger||[]).map(x=>({...x,at:x.paid,event:x.kind==='renewal'?'Renewed':'Purchased'}))
   for(const r of board.rows){
     for(const h of r.history){
-      if(!['checkout','signup','interest'].includes(h.event))continue
+      if(!['checkout','signup','interest','cart_active','cart_removed','cart_pending'].includes(h.event))continue
       feed.push({account:r.account,at:h.at,deal:r.id,product:h.event==='signup'?'general':r.product,
-        event:{checkout:'Checkout started',signup:'Registered',interest:'Product enquiry'}[h.event]})
+        event:cartEvents[h.event]||{checkout:'Checkout started',signup:'Registered',interest:'Product enquiry'}[h.event]})
     }
   }
   for(const v of board.visitors)feed.push({...v,event:'Visited'})
@@ -17,6 +24,13 @@ const viewedPages={
 }
 const planViews={hosting:'Viewed hosting plans',email:'Viewed email plans',support:'Viewed support plans'}
 export function evidence(row){
+  if(row.cartPhase&&!row.won){
+    const label=row.stage==='abandoned'?'Abandoned cart':cartEvents['cart_'+row.cartPhase]
+    const period=row.cartPeriod
+    const term=!period?'':row.product==='domain'?period+' year'+(period===1?'':'s'):period===12?'Annual':'Monthly'
+    const note=row.stage==='abandoned'&&row.cartPhase!=='active'?cartEvents['cart_'+row.cartPhase]:term
+    return {label:label||'Shopping cart',at:row.last,note:note||'Shopping cart'}
+  }
   if(row.stage!=='opportunity')return null
   const event=row.history.find(h=>h.event==='interest'||h.event==='signup')
   const v=row.visit
@@ -52,7 +66,7 @@ export function audience(rows,drafts,now){
     const row=index.get(d.deal)
     const missing=Object.keys(checks).filter(key=>!d.checks.split(',').includes(key))
     const matched=rows.some(r=>r.account===row?.account&&r.won&&r.product===d.offer)
-    const reason=!row?'Not found':row.hold?'Account on hold':d.offer==='renewal'&&row.won?'Already renewed':
+    const reason=!row?'Not found':row.status==='closed'&&!row.won?'Checkout closed':row.hold?'Account on hold':d.offer==='renewal'&&row.won?'Already renewed':
       matched?'Already purchased':d.planned<=now?'Review time passed':missing.length?missing.length+' checks missing':
       seen.has(row.account)?'Duplicate owner':''
     if(!reason)seen.add(row.account)
@@ -67,12 +81,14 @@ export function report(rows){
   const fresh=rows.filter(r=>r.kind==='new')
   const renewals=rows.filter(r=>r.kind==='renewal')
   const wins=rows.filter(r=>r.won)
+  const abandoned=fresh.filter(r=>r.stage==='abandoned')
+  const abandonedCount=new Set(abandoned.map((r,i)=>r.cartRevision?'cart:'+r.account+':'+r.cartRevision:'direct:'+i)).size
   const sum=items=>items.reduce((all,r)=>{
     all[r.currency]=(all[r.currency]||0)+r.cents
     return all
   },{})
   return {fresh,renewals,won:fresh.filter(r=>r.won),recovered:renewals.filter(r=>r.won),
-    abandoned:fresh.filter(r=>r.stage==='abandoned'),tasks:rows.filter(actionable),
+    abandoned,abandonedCount,tasks:rows.filter(actionable),
     revenue:sum(wins),recovery:sum(renewals.filter(r=>r.won))}
 }
 export const rate=(wins,total)=>total?(100*wins/total).toFixed(1).replace(/\.0$/,'')+'%':'N/A'

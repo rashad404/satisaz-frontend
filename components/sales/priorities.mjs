@@ -29,9 +29,10 @@ const decisions={
   aged_out:['No action','Outside the recovery window.']
 }
 const labels={hosting:'Hosting',domain:'Domain',email:'Business email',support:'Technical support',website:'Website',general:'Unclear',browsing:'Browsing',unclear:'Unclear',payment:'Payment',problem:'Service issue',renewal:'Renewal',declined:'Contact declined'}
-const reasons={visit:'Page view',opportunity:'Registration or interest',abandoned:'Checkout inactive for at least an hour',checkout:'Checkout in progress',expiring:'Expiry approaching',lapsed:'Past expiry',won:'Purchased',recovered:'Renewed'}
+const reasons={payment_pending:'Payment pending',order_review:'Order needs review',removed:'Removed from cart',unavailable:'Unavailable',credited:'Payment credited',returned:'Balance restored',fulfilled:'Completed',visit:'Page view',opportunity:'Registration or interest',abandoned:'Checkout inactive for at least an hour',checkout:'Checkout in progress',expiring:'Expiry approaching',lapsed:'Past expiry',won:'Purchased',recovered:'Renewed'}
 export const filters={'':'All priorities',signup:'New registrations',review:'Needs you',ready:'Awaiting approval',support:'Support first',checkout:'Checkout',renewal:'Renewal',verify:'Exceptions',interest:'Potential interest',quiet:'No outreach'}
 const checkoutSteps={
+  cart:'Shopping cart',cart_expired:'Payment window expired',cart_declined:'Card declined',cart_check:'Availability check failed',
   configuration:'Configuration',review:'Order review',balance:'Balance top-up',profile:'Account details',
   hosting_required:'Hosting needed',hosting_pending:'Hosting pending',hosting_check:'Hosting check',
   nameservers:'Nameservers',order_unconfirmed:'Order unconfirmed',unknown:'Checkout'
@@ -70,7 +71,7 @@ export function describe(item){
     title=canReview?({email:'Review email',whatsapp:'Review WhatsApp',call:'Call guide'}[item.signup.channel]):
       state==='support'?'Support first':state==='hold'?'On hold':checkoutStatus[item.recovery.status]||
       (item.mode==='failed'?'Draft unavailable':analysis?'No outreach':'Preparing draft')
-    const reason='Last checkout screen · '+step
+    const reason=item.recovery.step?.startsWith('cart')?(stage==='abandoned'?'Abandoned cart':'Shopping cart')+(step==='Shopping cart'?'':' · '+step):'Last checkout screen · '+step
     return {review,ready:canReview,title,need:label+' · '+step,reason,likelihood,score:canReview?94:score,mayDraft:canReview,
       instruction:reason}
   }
@@ -80,6 +81,10 @@ export function describe(item){
     title=ready?choice+' requested':status[item.signup.status]||(review?'Support first':state==='hold'?'On hold':item.mode==='failed'?'Draft unavailable':analysis?'No outreach':'Preparing draft')
     instruction=ready?'Aysel prepared a reply for your approval.':''
     return {review,ready,title,need,reason,likelihood,score:ready?95:score,mayDraft:ready,instruction}
+  }
+  if(['payment_pending','order_review','removed','returned','credited','unavailable','fulfilled'].includes(stage)){
+    return {review,ready:false,title:reasons[stage],need:label,reason,likelihood:'unscored',score,
+      mayDraft:false,instruction:stage==='order_review'?'Check fulfillment before taking any action.':'No follow-up needed.'}
   }
   const outcome={preview:'Tested · Not sent',prepared:'Approved for handoff',skipped:'Skipped by owner',accepted:'Accepted for sending',pending:'Sending',unknown:'Delivery uncertain'}[item.approval]
   if(outcome&&!review&&state!=='hold')return {review:item.approval==='unknown',ready:false,title:outcome,need,reason,likelihood,score:5,mayDraft:false,instruction:item.approval==='unknown'?'Check delivery history. Do not resend.':'No further action.'}
