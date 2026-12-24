@@ -115,6 +115,7 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
     );
   }
 
+  const saytWorkspace = String(tenantId) === (process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV === 'development' ? '5' : ''));
   const basePath = `/${lang}/workspaces/${tenantId}`;
 
   const navItems = [
@@ -125,7 +126,7 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       exact: true,
     },
     {
-      label: t('ws.nav.inbox'),
+      label: saytWorkspace ? (lang === 'az' ? 'E-poçt' : lang === 'ru' ? 'Почта' : 'Email inbox') : t('ws.nav.inbox'),
       icon: Inbox,
       href: `${basePath}/inbox`,
       exact: true,
@@ -218,6 +219,8 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
 
   // Filter nav items based on role
   const visibleNavItems = navItems.filter(item => {
+    if (saytWorkspace && ['inbox/review','aysel','conversations','visitors','contacts','knowledge-base','ai','widget']
+      .some(path => item.href === `${basePath}/${path}`)) return false;
     if (['sales','inbox/review','campaigns','automations'].some(path=>item.href===`${basePath}/${path}`) && process.env.NODE_ENV === 'production' &&
         String(tenantId) !== process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID) return false;
     if ('adminOnly' in item && item.adminOnly && !isAdminOrOwner) {
@@ -237,6 +240,7 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
     <ChatProvider tenantId={tenantId}>
       <WorkspaceLayoutInner
         lang={lang}
+        saytWorkspace={saytWorkspace}
         sidebarCollapsed={sidebarCollapsed}
         setSidebarCollapsed={setSidebarCollapsed}
         mobileMenuOpen={mobileMenuOpen}
@@ -254,6 +258,7 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
 // Inner component that can use ChatContext (inside ChatProvider)
 function WorkspaceLayoutInner({
   lang,
+  saytWorkspace,
   sidebarCollapsed,
   setSidebarCollapsed,
   mobileMenuOpen,
@@ -264,6 +269,7 @@ function WorkspaceLayoutInner({
   children,
 }: {
   lang: string;
+  saytWorkspace: boolean;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
   mobileMenuOpen: boolean;
@@ -339,7 +345,7 @@ function WorkspaceLayoutInner({
           </div>
 
           {/* Status selector */}
-          {!sidebarCollapsed && (
+          {!saytWorkspace && !sidebarCollapsed && (
             <div className="p-4 border-b border-gray-200 dark:border-gray-800">
               <AgentStatusSelector />
             </div>
@@ -414,7 +420,7 @@ function WorkspaceLayoutInner({
             >
               <Menu className="h-5 w-5" />
             </button>
-            <AgentStatusSelector />
+            {!saytWorkspace && <AgentStatusSelector />}
           </header>
 
           {/* Page content */}

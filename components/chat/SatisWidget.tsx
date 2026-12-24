@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 declare global {
   interface Window {
@@ -21,7 +22,9 @@ interface UserData {
 }
 
 export default function SatisWidget({ tenantSlug = 'satis-az' }: SatisWidgetProps) {
+  const inWorkspace = usePathname()?.split('/').includes('workspaces');
   useEffect(() => {
+    if (inWorkspace) return;
     // Check if script is already loaded
     if (document.getElementById('satis-widget-script')) {
       return;
@@ -69,7 +72,7 @@ export default function SatisWidget({ tenantSlug = 'satis-az' }: SatisWidgetProp
         window.satis('destroy');
       }
     };
-  }, [tenantSlug]);
+  }, [tenantSlug, inWorkspace]);
 
   return null;
 }

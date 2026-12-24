@@ -39,6 +39,31 @@ export default function WorkspaceDashboard() {
     );
   }
 
+  const saytWorkspace = String(tenantId) === (process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV === 'development' ? '5' : ''));
+  if (saytWorkspace) {
+    const labels = lang === 'az' ? ['E-poçt', 'Satış', 'Ayseli aç'] :
+      lang === 'ru' ? ['Почта', 'Продажи', 'Открыть Айсель'] : ['Email inbox', 'Sales', 'Open Aysel'];
+    const base = `/${lang}/workspaces/${tenantId}`;
+    const mail = conversations.filter(c => c.metadata?.channel === 'email').slice(0, 5);
+    return <main className="mx-auto w-full max-w-4xl overflow-y-auto p-5 md:p-9">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold">{tenant?.name || 'Sayt.az'}</h1>
+        <a className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-white" href="https://sayt.az/aysel" target="_blank" rel="noopener noreferrer">{labels[2]} <ArrowUpRight size={17}/></a>
+      </header>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {['inbox','sales'].map((section,i) => <Link key={section} href={base+'/'+section} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-5 font-semibold hover:border-purple-400 dark:border-gray-700 dark:bg-gray-800">
+          {i ? <TrendingUp className="text-purple-500"/> : <Inbox className="text-purple-500"/>}
+          {labels[i]} <ArrowUpRight className="ml-auto text-gray-400" size={17}/>
+        </Link>)}
+      </div>
+      {mail.length>0 && <section className="mt-8"><h2 className="mb-3 font-semibold">{t('recentConversations')}</h2>
+        {mail.map(c=><Link key={c.id} href={base+'/inbox?conversation='+c.id} className="block truncate border-b border-gray-200 py-3 dark:border-gray-700">
+          <strong className="mr-3">{c.visitor?.email}</strong>{String(c.metadata?.subject || '')}
+        </Link>)}
+      </section>}
+    </main>;
+  }
+
   const stats = [
     {
       label: t('stats.queue'),
