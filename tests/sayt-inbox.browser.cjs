@@ -1,11 +1,12 @@
 // Local Next build with intercepted requests. No credentials or outbound activity.
 const assert=require('node:assert/strict')
+const tenant=Number(process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID||5)
 const {chromium}=require('playwright')
 const origin='http://127.0.0.1:3113'
 const now=Date.now()
 function thread(id,name,box,subject,content,waiting=false){
  const at=new Date(now-id*65000).toISOString()
- return {id,status:'active',tenant_id:5,created_at:at,updated_at:at,unread_count:waiting?1:0,
+ return {id,status:'active',tenant_id:tenant,created_at:at,updated_at:at,unread_count:waiting?1:0,
   visitor:{id,name,email:box?'customer'+id+'@example.invalid':null,metadata:{}},
   metadata:box?{channel:'email',mailbox:box+'@sayt.az',subject,matched_account:'92',matched_name:name,reply_enabled:true}:{channel:'aysel'},
   handler_type:box?'human':'ai',last_message:{created_at:at,content,sender_type:waiting?'visitor':box?'agent':'ai'},
@@ -24,7 +25,7 @@ const rows=[
   const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===390?'dark':'light'})
   p.setDefaultTimeout(8500)
   const errors=[]
-  let answered=false
+  let answered=false,approved=0,prepared=0
   p.on('pageerror',e=>errors.push(e.message))
   await p.addInitScript(()=>localStorage.setItem('token','local-inbox-fixture'))
   await p.route('**/*',r=>{
@@ -34,7 +35,7 @@ const rows=[
    const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Credentials':'true'}
    if(req.method()==='OPTIONS')return r.fulfill({headers:{...headers,'Access-Control-Allow-Headers':'authorization,content-type,accept,x-requested-with'},status:204})
    const reply=data=>r.fulfill({headers,json:{status:'success',data}})
-   if(path.endsWith('/tenants/5'))return reply({id:5,name:'Sayt.az',slug:'sayt-az',role:'admin',is_owner:true})
+   if(path.endsWith('/tenants/'+tenant))return reply({id:tenant,name:'Sayt.az',slug:'sayt-az',role:'admin',is_owner:true})
    if(path.endsWith('/conversations')){
     const tab=url.searchParams.get('tab')||''
     const search=url.searchParams.get('search')||''
@@ -42,25 +43,42 @@ const rows=[
     return reply({data:filtered,current_page:1,last_page:1})
    }
    if(/conversations\/\d+$/.test(path))return reply(rows.find(x=>x.id===Number(path.split('/').at(-1))))
+   if(path.endsWith('/aysel-web/pending'))return r.fulfill({headers,json:{items:[1,2,3].map(message=>({thread:2,message,question:'Question '+message,visitor:'Murad'}))}})
    if(path.endsWith('/aysel-web')){
      const body=req.postDataJSON()
+     if(body.action==='redraft'){
+       prepared++
+       return r.fulfill({headers,json:{group:['ready','clarify','human'][body.message-1],text:'Draft '+prepared,generation:1,proof:'preview'}})
+     }
+     if(body.action==='approve'){
+       assert.equal(body.proof,'preview')
+       assert.equal(body.text,'Updated answer')
+       approved++
+       return r.fulfill({headers,json:{}})
+     }
      if(body.action==='resolve'){
        assert.equal(body.question,21)
        assert.equal(body.text,'Specific reply')
        answered=true
      }else assert.equal(body.action,'status')
-     return r.fulfill({headers,json:{generation:1,human:false,pending:answered?[]:[{id:21,team:'technical',text:'Domain transfer?'}],
+     return r.fulfill({headers,json:{generation:1,human:false,pending:answered?[]:[{id:21,message:1,team:'technical',text:'Domain transfer?'}],
        messages:[{id:1,type:'ai',text:'How can I help?',at:Math.floor(now/1000)}]}})
    }
    if(path.endsWith('/messages')&&req.method()==='POST')throw Error('Unexpected send')
    return reply([])
   })
-  await p.goto(origin+'/en/workspaces/5/inbox',{waitUntil:'domcontentloaded',timeout:30000})
+  await p.goto(origin+'/en/workspaces/'+tenant+'/inbox',{waitUntil:'domcontentloaded',timeout:30000})
   const btn=name=>p.getByRole('button',{name,exact:true})
   const person=name=>p.getByRole('button',{name:new RegExp(name)})
   await person('Leyla').waitFor()
   if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-list-'+width+'.png'})
   await btn('Needs reply').click()
+  await btn('Re-evaluate all pending questions').click()
+  const dialog=p.getByRole('dialog')
+  await dialog.getByText('Needs a person',{exact:false}).waitFor()
+  assert.equal(await dialog.locator('textarea').count(),3)
+  assert.equal(approved,0)
+  await p.keyboard.press('Escape')
   await person('Murad').waitFor({state:'hidden'})
   assert.equal(await person('Aysu').count(),1)
   await btn('Needs reply').click()
@@ -76,6 +94,14 @@ const rows=[
   await btn('Aysel').first().click()
   await person('Murad').click()
   await btn('Take over').waitFor()
+  await btn('Ask Aysel again').last().click()
+  await btn('Regenerate').click()
+  await dialog.locator('textarea').fill('Updated answer')
+  assert.equal(approved,0)
+  await btn('Send as Aysel').click()
+  await dialog.getByText('Sent',{exact:true}).waitFor()
+  assert.equal(approved,1)
+  await btn('Close').click()
   await btn('Answer').click()
   await p.getByRole('textbox').last().fill('Specific reply')
   await btn('Send').click()

@@ -1,0 +1,171 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {connectFrame} from '../../public/sdk/v1.mjs'
+import GuideCopilot from './GuideCopilot'
+import {apiClient} from '@/lib/api/client'
+import s from './WebThread.module.css'
+type Basket={visible:boolean;phase:string;unit:string;total:number|null;discount:number;issues:string[];lines:{service:string;plan:string;period:number;cents:number|null;needsDns:boolean}[]}
+type Checkout={ready:boolean;type?:string;period:number;total?:number;currency?:string;needsFunds?:boolean;needsProfile?:boolean;eligibility?:string}
+type Entry={revision:number;at:number;panel:{component:string;step:string;cycle:string;targets:string[];plan?:string;years:number;prices:number[];checkout?:Checkout;cart?:Basket;signed?:boolean}}
+export type Site={name:string;assistant:string;url:string;components:Record<string,string>;targets:Record<string,string>;actions:Record<string,string>}
+export type Workspace={site?:Site;connection:string;delivery?:string;history:Entry[]}
+export type Command={type:string;target?:string;other?:string;text?:string;selection?:Record<string,unknown>}
+type Props={path:string;workspace?:Workspace;control:boolean;busy:boolean;guide:(cmd:Command,revision:number)=>void;t:(az:string,en:string,ru:string)=>string}
+const saytOrigin=process.env.NODE_ENV==='development'?'http://127.0.0.1:3001':'https://sayt.az'
+
+export default function CustomerPanel({path,workspace,control,busy,guide,t}:Props){
+ const site=workspace?.site
+ const url=site?.url||saytOrigin+'/aysel/workspace'
+ const origin=new URL(url).origin
+ const frame=useRef<HTMLIFrameElement>(null)
+ const [revision,history]=useState(0)
+ const [selected,pick]=useState('')
+ const [other,pair]=useState('')
+ const [text,write]=useState('')
+ const [domain,fill]=useState('')
+ const [connected,ready]=useState(false)
+ const [delayed,delay]=useState(false)
+ const entries=workspace?.history||[]
+ const entry=revision?entries.find(e=>e.revision===revision):entries[0]
+ const panel=entry?.panel
+
+ const [names,rename]=useState<Record<string,string>>({})
+ const basket=panel?.cart
+ const checkout=panel?.checkout
+ const [profile,account]=useState<any>(null)
+ const [line,selectLine]=useState(1)
+ const activeLine=basket?.lines[line-1]
+ useEffect(()=>{
+   if(site||!panel?.signed||panel.component!=='account'||revision){account(null);return}
+   let active=true
+   const refresh=()=>apiClient.post(path,{action:'account'}).then(({data})=>{if(active)account(data)}).catch(()=>{if(active)account(null)})
+   refresh()
+   const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
+   return ()=>{active=false;clearInterval(timer)}
+ },[path,revision,panel?.signed,panel?.component,panel?.step])
+ const plans=panel?.targets.filter(k=>k.startsWith(panel.component+':'))||[]
+ const targets=panel?.targets||[]
+ const target=targets.includes(selected)?selected:plans[0]||targets[0]
+ const allowed=connected&&control&&!revision&&workspace?.connection==='live'&&!busy&&workspace.delivery!=='pending'
+ useEffect(()=>{
+   delay(false)
+   if(!entry||connected)return
+   const timer=setTimeout(()=>delay(true),10000)
+   return ()=>clearTimeout(timer)
+ },[!!entry,connected])
+ const latest=useRef({entry,target,other,allowed,guide})
+ latest.current={entry,target,other,allowed,guide}
+ const bridge=useRef<ReturnType<typeof connectFrame>|null>(null)
+ useEffect(()=>{
+   if(!frame.current?.contentWindow)return
+   const link=connectFrame(frame.current.contentWindow,origin,(type:string,value:any)=>{
+     if(type==='guide'&&latest.current.allowed&&value?.revision===latest.current.entry?.revision&&value.command?.type==='calculate'){
+       latest.current.guide(value.command,value.revision)
+     }
+     if(type==='ready'){
+       ready(true)
+       if(latest.current.entry)link.send('state',{...latest.current.entry,target:latest.current.target,control:latest.current.allowed})
+     }
+     if(type==='target'&&value?.labels&&value.revision===latest.current.entry?.revision){
+       const labels:Record<string,string>={}
+       for(const [key,name] of Object.entries(value.labels))if(typeof name==='string')labels[key]=name
+       rename(labels);return
+     }
+     if(type==='target'&&value?.revision===latest.current.entry?.revision&&
+       latest.current.entry.panel.targets.includes(value.value)){
+       pick(value.value);pair('')
+     }
+   })
+   bridge.current=link
+   return ()=>{link.close();bridge.current=null;ready(false)}
+ },[!!entry,origin])
+ useEffect(()=>{
+   if(connected&&entry)bridge.current?.send('state',{...entry,target,other,control:allowed})
+ },[connected,entry?.revision,target,other,allowed])
+ useEffect(()=>{pick('');pair('');write('');fill('')},[entry?.revision])
+ const sections=['overview','domains','hosting','email','subscriptions','renewals','balance','profile','settings','notifications','vps','servers','reseller']
+ const serviceKey=({domains:'domain',subscriptions:'support'} as Record<string,string>)[panel?.step||'']||panel?.step
+ const services=profile?.services?.[serviceKey||'']?.items
+ const run=(cmd:Command)=>{if(allowed&&entry)guide(cmd,entry.revision)}
+ const buttons:Record<string,string>=site?.components||{hosting:t('Hostinq','Hosting','Хостинг'),domain:t('Domen','Domain','Домен'),email:t('E-poçt','Email','Почта'),support:t('Dəstək','Support','Поддержка'),website:t('Sayt','Website','Сайт')}
+ const labels:Record<string,string>={applied:t('Göstərildi','Applied','Показано'),pending:t('Göndərilir','Sending','Отправляется'),expired:t('Vaxt bitdi','Expired','Истекло'),rejected:t('Tətbiq olunmadı','Not applied','Не применено')}
+ const status=revision?t('Tarixçə','History','История'):workspace?.connection==='live'?t('Canlı','Live','В сети'):t('Son görünüş','Last view','Последний вид')
+ return <section className={s.work}>
+  <div className={s.controls}>
+   <span>{status}</span>
+   {!!entries.length&&<select aria-label={t('Addım','View step','Экран')} value={revision} onChange={e=>history(+e.target.value)}>
+    <option value={0}>{t('Cari ekran','Current screen','Текущий экран')}</option>
+    {entries.map(r=><option key={r.revision} value={r.revision}>{new Date(r.at*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Baku'})} · {buttons[r.panel.component]||r.panel.component} / {r.panel.step}</option>)}
+   </select>}
+   {!revision&&workspace?.delivery&&<small role="status">{labels[workspace.delivery]}</small>}
+  </div>
+  {panel?.component==='account'&&profile?.name&&<details className={s.profile} open>
+    <summary>{profile.name} {profile.balance!=null?' · '+profile.balance+' '+profile.currency:''}</summary>
+    {panel.step==='profile'&&<p>{profile.email} · {profile.phone}</p>}
+    {services?.map((item:any,i:number)=><p key={i}>{item.label} · {item.status} {item.expiry?new Date(item.expiry*1000).toLocaleDateString('en-GB'):''}</p>)}
+    {panel.step==='balance'&&profile.purchases?.map((item:any,i:number)=><p key={i}>{item.service} · {item.amount} {item.currency}</p>)}
+    {!services&&<p>{Object.entries(profile.services||{}).map(([key,item]:[string,any])=>buttons[key]+' × '+item.total).join(' · ')}</p>}
+  </details>}
+  {delayed&&<p className={s.empty} role="status">{t('Ekran açılmadı. Söhbətə davam edə bilərsiniz.','Workspace unavailable. You can still chat.','Экран недоступен. Чат работает.')}</p>}
+  {entry?<iframe title={t('Müştərinin ekranı','Customer workspace','Экран клиента')} ref={frame} sandbox="allow-scripts allow-same-origin" src={url} referrerPolicy="no-referrer"/>:
+    <p className={s.empty}>{t('Bu söhbət üçün ekran məlumatı yoxdur.','No saved view for this conversation.','Для этого чата нет сохранённого экрана.')}</p>}
+  {entry&&control&&!revision&&<fieldset disabled={!allowed} className={s.tools}>
+    {!site&&<GuideCopilot path={path} revision={entry.revision} key={entry.revision} apply={run} t={t} names={names}/>}
+    {panel.component!=='cart'&&<>
+    {Object.entries(buttons).map(([key,label])=><button key={key} data-picked={panel.component===key} onClick={()=>run({type:'open',target:key})}>{label}</button>)}
+    {site&&Object.entries(site.actions).map(([key,label])=><button key={key} onClick={()=>run({type:'invoke',target:key})}>{label}</button>)}
+    {!site&&basket&&<button onClick={()=>run({type:'open',target:'cart'})}>{t('Səbət','Cart','Корзина')} · {basket.lines.length}</button>}
+    {!site&&<select aria-label={t('Hesab','Account','Аккаунт')} value="" onChange={e=>{if(e.target.value)run({type:'account',target:e.target.value})}}>
+      <option value="">{t('Hesab','Account','Аккаунт')}</option>
+      {sections.map(key=><option key={key} value={key}>{names['section:'+key]||key}</option>)}
+    </select>}
+    </>}
+    {panel.component==='cart'&&basket&&<>
+      {basket.phase==='cart'&&!!basket.lines.length&&<>
+        <select aria-label={t('Xidmət','Cart item','Услуга')} value={line} onChange={e=>selectLine(+e.target.value)}>
+          {basket.lines.map((item,i)=><option key={i} value={i+1}>{i+1}. {buttons[item.service]} · {item.plan}</option>)}
+        </select>
+        {activeLine&&<select aria-label={t('Müddət','Period','Период')} value={activeLine.period} onChange={e=>run({type:'cartPeriod',target:String(line),other:activeLine.service==='domain'?e.target.value:+e.target.value===1?'month':'year'})}>
+          {(activeLine.service==='domain'?[1,2,3,4]:[1,12]).map(n=><option value={n} key={n}>{n} {activeLine.service==='domain'?t('il','yr','г.'):t('ay','mo','мес.')}</option>)}
+        </select>}
+        <button disabled={!activeLine} onClick={()=>{if(window.confirm(t('Seçilmiş xidməti səbətdən çıxaraq?','Remove the selected service from the cart?','Убрать услугу?')))run({type:'cartRemove',target:String(line)})}}>{t('Çıxar','Remove','Убрать')}</button>
+      </>}
+      <button onClick={()=>run({type:'cartClose'})}>{t('Səbəti bağla','Close cart','Закрыть корзину')}</button>
+    </>}
+    <hr/>
+    {!!targets.length&&<select aria-label={t('Element','Target','Элемент')} value={target} onChange={e=>{pick(e.target.value);pair('')}}>
+     {targets.map(k=><option key={k} value={k}>{site?.targets[k]||names[k]||k.replace(/([A-Z])/g,' $1')}</option>)}
+    </select>}
+    {target&&[['highlight',t('Vurğula','Highlight','Выделить')],['arrow',t('Ox','Arrow','Стрелка')],['lift',t('Önə çək','Lift','Приподнять')]].map(([type,name])=><button key={type} onClick={()=>run({type,target})}>{name}</button>)}
+    <button onClick={()=>{run({type:'clear'});pair('')}}>{t('Təmizlə','Clear','Убрать')}</button>
+    {!site&&!!plans.length&&<>
+      <hr/>
+      <button onClick={()=>run({type:'cycle',target:panel.cycle==='year'?'month':'year'})}>{panel.cycle==='year'?t('Aylıq','Monthly','На месяц'):t('İllik','Yearly','На год')}</button>
+      {plans.includes(target)&&<>
+        <button onClick={()=>run({type:'recommend',target})}>{t('Tövsiyə et','Recommend','Рекомендовать')}</button>
+        <button onClick={()=>run({type:'select',target})}>{t('Seç','Select','Выбрать')}</button>
+        <select aria-label={t('İkinci paket','Second plan','Второй тариф')} value={other} onChange={e=>pair(e.target.value)}>
+         <option value="">{t('İkinci paket','Second plan','Второй тариф')}</option>
+         {plans.filter(k=>k!==target).map(k=><option key={k} value={k}>{names[k]||k}</option>)}
+        </select>
+        <button disabled={!other} onClick={()=>run({type:'compare',target,other})}>{t('Müqayisə et','Compare','Сравнить')}</button>
+      </>}
+    </>}
+    {target&&<><hr/><input placeholder={t('İpucu yazın','Write a tip','Подсказка')} maxLength={220} value={text} onChange={e=>write(e.target.value)}/>
+    <button disabled={!text.trim()} onClick={()=>run({type:'bubble',target,text:text.trim()})}>{t('Göstər','Show tip','Показать')}</button></>}
+    {!site&&panel.component==='domain'&&['period','available','configuration'].includes(panel.step)&&<>
+      <select value={panel.years} aria-label={t('Müddət','Registration years','Срок')} onChange={e=>run({type:'years',target:e.target.value})}>
+      {[1,2,3,4].map(n=><option key={n} value={n}>{n} {t('il','yr','г.')}</option>)}</select>
+      {panel.step==='period'&&<button onClick={()=>run({type:'configure'})}>{t('Davam et','Configure','Настроить')}</button>}
+    </>}
+    {checkout&&<>
+      {panel.step==='hostConfig'&&<select aria-label="Hosting panel" value={checkout.type||'cpanel'} onChange={e=>run({type:'hostPanel',target:e.target.value})}>
+       <option value="cpanel">cPanel</option><option value="directadmin">DirectAdmin</option></select>}
+      {['hostConfig','checkout'].includes(panel.step)&&<button onClick={()=>run({type:panel.step==='hostConfig'?'hostCycle':'checkoutCycle',target:checkout.period===12?'month':'year'})}>{checkout.period===12?t('Aylıq','Monthly','На месяц'):t('İllik','Yearly','На год')}</button>}
+      {checkout.ready&&<button onClick={()=>run({type:'prepare'})}>{t('Səbətə əlavə et','Add to cart','В корзину')}</button>}
+    </>}
+    {!site&&['domain','hostConfig','checkout'].includes(panel.step)&&<><hr/><input placeholder="example.az" value={domain} maxLength={253} onChange={e=>fill(e.target.value)}/>
+    <button disabled={!domain.trim()} onClick={()=>run({type:'prefill',target:domain.trim()})}>{t('Domeni yaz','Prefill domain','Ввести домен')}</button></>}
+  </fieldset>}
+ </section>
+}

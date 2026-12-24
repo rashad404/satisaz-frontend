@@ -6,6 +6,7 @@ import {usePathname,useRouter,useSearchParams} from 'next/navigation'
 import {Inbox,Mail,MessageCircle,Reply,Search,Volume2,VolumeX,X,RefreshCw} from 'lucide-react'
 import {useChat} from '@/contexts/ChatContext'
 import type {Conversation,DeskTab,InboxTab} from '@/lib/types/chat'
+import {AnswerReview} from './AnswerReview'
 import {ChatWindow} from './ChatWindow'
 import s from './SaytInbox.module.css'
 
@@ -20,7 +21,7 @@ export function SaytInbox(){
   const lang=useLocale()
   const t=(az:string,en:string,ru:string)=>lang==='az'?az:lang==='ru'?ru:en
   const router=useRouter(),path=usePathname(),params=useSearchParams()
-  const {activeConversation:active,conversations,isLoadingMessages,isLoadingConversations,conversationError,
+  const {tenant,activeConversation:active,conversations,isLoadingMessages,isLoadingConversations,conversationError,
     selectConversation,setConversationTab,setConversationSearch,loadConversations,
     loadMoreConversations,hasMoreConversations,isMuted,toggleMute,messages}=useChat()
   const [channel,setChannel]=useState<DeskTab>(params.get('tab')==='aysel'?'desk_web':'desk')
@@ -82,6 +83,7 @@ export function SaytInbox(){
           <div className={s.tabs}>{channels.map(k=><button key={k} aria-pressed={k===channel} onClick={()=>setChannel(k)}>{labels[k]}</button>)}</div>
           <button className={s.waiting} aria-pressed={pending} onClick={()=>setPending(!pending)}>{pending?<X size={14}/>:<Reply size={14}/>}{waiting}</button>
         </div>
+        {pending&&channel!=='desk_email'&&tenant&&<AnswerReview tenant={tenant.id}/>}
       </header>
       <div className={s.rows} ref={list} aria-busy={isLoadingConversations}>
         {conversationError&&<div role="alert" className="p-4">{t('Mesajları yükləmək olmadı.','Could not load conversations.','Не удалось загрузить сообщения.')}</div>}

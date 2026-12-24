@@ -1,0 +1,16 @@
+{
+  "name": "Property demo",
+  "assistant": "Mina",
+  "url": "http://127.0.0.1:3188/agent",
+  "components": {
+    "listings": "Properties",
+    "details": "Apartment details"
+  },
+  "actions": {
+    "nextProperty": "Next property"
+  },
+  "targets": {
+    "price": "Price",
+    "tour": "Viewing request"
+  }
+}
