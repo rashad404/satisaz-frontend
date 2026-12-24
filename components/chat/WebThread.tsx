@@ -15,7 +15,7 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
   const [failed,setFailed]=useState(false)
   const lock=useRef(false)
   const version=useRef(0)
-  const bottom=useRef<HTMLDivElement>(null)
+  const log=useRef<HTMLDivElement>(null)
   const path='/tenants/'+tenant+'/conversations/'+id+'/aysel-web'
   async function action(name:string){
     if(lock.current||!state||failed)return
@@ -44,7 +44,9 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
     document.addEventListener('visibilitychange',refresh)
     return ()=>{ended=true;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
   },[path])
-  useEffect(()=>{bottom.current?.scrollIntoView({block:'nearest'})},[state?.messages.at(-1)?.id])
+  useEffect(()=>{
+    if(log.current)log.current.scrollTop=log.current.scrollHeight
+  },[state?.messages.at(-1)?.id])
   return <section className="flex h-full min-w-0 flex-col bg-white dark:bg-gray-900">
     <header className="flex flex-wrap items-center gap-3 border-b border-gray-200 p-4 dark:border-gray-700">
       {onBack&&<button aria-label={t('Geri','Back','Назад')} onClick={onBack}><ArrowLeft size={20}/></button>}
@@ -56,11 +58,11 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
         {state.human?t('Ayselə qaytar','Return to Aysel','Вернуть Айсель'):t('Söhbətə qoşul','Take over','Подключиться')}
       </button>}
     </header>
-    <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4" role="log">
-      {state?.messages.map(m=><div key={m.id} className={'w-fit max-w-[85%] rounded-2xl px-4 py-3 '+(m.type==='visitor'?'bg-gray-100 dark:bg-gray-800':'ml-auto bg-purple-50 dark:bg-purple-950')}>
+    <div ref={log} className="min-h-0 flex-1 space-y-4 overflow-auto p-4" role="log">
+      {state?.messages.map(m=><div key={m.id} className={'w-fit max-w-[85%] rounded-2xl px-4 py-3 '+(m.type==='visitor'?'ml-auto bg-gray-100 dark:bg-gray-800':'bg-purple-50 dark:bg-purple-950')}>
         <small className="flex gap-3 opacity-70">{m.type==='visitor'?visitor:m.author||'Aysel'} <time>{new Date(m.at*1000).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'})}</time></small>
         <p className="whitespace-pre-wrap break-words">{m.text}</p>
-      </div>)}<div ref={bottom}/>
+      </div>)}
     </div>
     {failed&&<p role="alert" className="p-3 text-sm">{t('Söhbət yenilənir. Son mesajı yoxlayın.','Refreshing. Check the last message before retrying.','Обновление. Проверьте последнее сообщение.')}</p>}
     {state?.mine&&<form className="flex gap-2 border-t p-3 dark:border-gray-700" onSubmit={e=>{e.preventDefault();if(draft.trim())action('reply')}}>
