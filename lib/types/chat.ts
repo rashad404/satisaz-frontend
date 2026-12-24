@@ -256,7 +256,8 @@ export interface KnowledgeBaseItem {
 }
 
 // API Request/Response Types
-export type InboxTab = 'web' | 'needs_reply' | 'mine' | 'active' | 'notes' | 'closed' | 'all';
+export type DeskTab = 'desk' | 'desk_email' | 'desk_web'
+export type InboxTab = DeskTab | `${DeskTab}_reply` | 'web' | 'needs_reply' | 'mine' | 'active' | 'notes' | 'closed' | 'all';
 
 export interface InboxTabCounts {
   web?: number;

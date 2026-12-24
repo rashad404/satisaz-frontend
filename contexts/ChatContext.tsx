@@ -82,6 +82,7 @@ interface ChatContextValue {
   loadAgents: () => Promise<void>;
   loadConversations: () => Promise<void>;
   conversationTab: InboxTab;
+  conversationError: boolean;
   setConversationTab: (tab: InboxTab) => void;
   setConversationSearch: (q: string) => void;
   tabCounts: InboxTabCounts | null;
@@ -540,6 +541,8 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
   const [tabCounts, setTabCounts] = useState<InboxTabCounts | null>(null);
   const [conversationsPage, setConversationsPage] = useState(1);
   const [conversationsLastPage, setConversationsLastPage] = useState(1);
+  const [conversationError, setConversationError] = useState(false);
+  const listRevision = useRef(0);
   const tabRef = useRef<InboxTab>('needs_reply');
   const searchRef = useRef('');
 
@@ -551,28 +554,35 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
   const loadConversations = useCallback(async () => {
     if (!tenantId) return;
 
+    const revision = ++listRevision.current;
+    setConversationError(false);
     setIsLoadingConversations(true);
     try {
       const response = await chatApi.conversations.list(tenantId, {
         tab: tabRef.current, search: searchRef.current || undefined, per_page: 50, page: 1,
       });
+      if (revision !== listRevision.current) return;
       setConversations(response.data.data);
       setConversationsPage(response.data.current_page);
       setConversationsLastPage(response.data.last_page);
     } catch (error) {
+      if (revision !== listRevision.current) return;
+      setConversationError(true);
       console.error('Failed to load conversations:', error);
     } finally {
-      setIsLoadingConversations(false);
+      if (revision === listRevision.current) setIsLoadingConversations(false);
     }
     loadTabCounts();
   }, [tenantId, loadTabCounts]);
 
   const loadMoreConversations = useCallback(async () => {
     if (!tenantId || conversationsPage >= conversationsLastPage) return;
+    const revision = listRevision.current;
     try {
       const response = await chatApi.conversations.list(tenantId, {
         tab: tabRef.current, search: searchRef.current || undefined, per_page: 50, page: conversationsPage + 1,
       });
+      if (revision !== listRevision.current) return;
       setConversations((prev) => {
         const seen = new Set(prev.map((c) => c.id));
         return [...prev, ...response.data.data.filter((c) => !seen.has(c.id))];
@@ -882,6 +892,7 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
     }
     hasRestoredRef.current = true;
 
+    if (String(tenantId) === (process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV==='development'?'5':''))) return;
     const savedConversationId = localStorage.getItem(`satis_inbox_conversation_${tenantId}`);
     if (savedConversationId) {
       console.log('[ChatContext] Restoring saved conversation:', savedConversationId);
@@ -968,6 +979,7 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
     loadAgents,
     loadConversations,
     conversationTab,
+    conversationError,
     setConversationTab,
     setConversationSearch,
     tabCounts,

@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { Bot, User, MessageSquare, CheckCheck, Check } from 'lucide-react';
 import { cn, formatShortDate, formatDate } from '@/lib/utils';
 import type { ChatMessage, SenderType, Visitor } from '@/lib/types/chat';
+import s from './SaytInbox.module.css'
 import {WebThread} from './WebThread'
 import { MessageInput } from './MessageInput';
 import { ConversationHeader } from './ConversationHeader';
@@ -29,10 +30,11 @@ function renderMarkdown(text: string): string {
 }
 
 interface ChatWindowProps {
+  compactMail?: boolean;
   onBack?: () => void;
 }
 
-export function ChatWindow({ onBack }: ChatWindowProps) {
+export function ChatWindow({ onBack, compactMail }: ChatWindowProps) {
   const t = useTranslations('ws.chat.window');
   const locale = useLocale();
   const stepsT = useTranslations('ws.chat.steps');
@@ -46,7 +48,8 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
   const params = useParams<{ tenantId?: string }>();
   const routeTenantId = Number(params?.tenantId) || undefined;
   const { events, failed: eventsFailed } = useConversationEvents(routeTenantId ?? activeConversation?.tenant_id, activeConversation?.id);
-  const timeline = conversationTimeline(messages, showSteps ? events : []);
+  const mail=!!compactMail && activeConversation?.metadata?.channel==='email'
+  const timeline = conversationTimeline(messages, !mail && showSteps ? events : []);
 
   // Check if visitor is typing
   const isVisitorTyping = activeConversation ? typingUsers.has(activeConversation.id) : false;
@@ -86,19 +89,19 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
         showNotes && "hidden md:flex"
       )}>
         {/* Header */}
-        <ConversationHeader
+        <ConversationHeader compactMail={mail}
           onBack={onBack}
           showNotes={showNotes}
           onToggleNotes={() => setShowNotes(!showNotes)}
         />
 
-        <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-2 text-xs dark:border-gray-800">
+        {!mail && <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-2 text-xs dark:border-gray-800">
           <label className="flex cursor-pointer items-center gap-2 text-gray-700 dark:text-gray-300">
             <input type="checkbox" checked={showSteps} onChange={e => setShowSteps(e.target.checked)} className="accent-purple-600" />
             {stepsT('toggle')}
           </label>
           {showSteps && eventsFailed && <span role="status" className="text-amber-700 dark:text-amber-400">{stepsT('loadError')}</span>}
-        </div>
+        </div>}
 
         {/* Messages */}
         <div
@@ -116,7 +119,7 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
             </div>
           ) : (
             <>
-              {/* Conversation start indicator */}
+              {!mail && <>
               <div className="flex items-center justify-center gap-2 py-4">
                 <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
                 <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -125,10 +128,13 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
                 <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
               </div>
 
+              </>}
               {/* Messages */}
               {timeline.map((entry, index) => entry.kind === 'event' ? (
                 <ConversationEventRow key={`event-${entry.item.id}`} event={entry.item} depth={entry.depth} />
               ) : (
+                mail ? <MailEntry key={entry.item.id} message={entry.item} mailbox={String(activeConversation.metadata?.mailbox||'Sayt.az')}
+                  sender={String(activeConversation.metadata?.matched_name||activeConversation.visitor?.email||t('visitor'))}/> :
                 <MessageBubble
                   key={`message-${entry.item.id}`}
                   message={entry.item}
@@ -149,7 +155,7 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
         </div>
 
         {/* Message input */}
-        {activeConversation.status !== 'closed' && <MessageInput key={activeConversation.id} />}
+        {activeConversation.status !== 'closed' && <MessageInput compactMail={mail} key={activeConversation.id} />}
 
         {/* Closed indicator */}
         {activeConversation.status === 'closed' && (
@@ -170,6 +176,16 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
       )}
     </div>
   );
+}
+
+function MailEntry({message,mailbox,sender}:{message:ChatMessage;mailbox:string;sender:string}){
+  const outgoing=message.sender_type==='agent'||message.metadata?.direction==='outbound'
+  const date=new Date(message.created_at)
+  return <article className={s.letter} data-outgoing={outgoing}>
+    <div><strong>{outgoing?message.sender?.name||mailbox:sender}</strong>
+      <time title="Baku" dateTime={message.created_at}>{date.toLocaleString('en-GB',{timeZone:'Asia/Baku',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time></div>
+    <p>{message.content}</p>
+  </article>
 }
 
 interface MessageBubbleProps {

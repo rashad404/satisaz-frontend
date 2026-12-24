@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Send, Paperclip, X, Image, FileText, Mail, Sparkles, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function MessageInput() {
+export function MessageInput({compactMail=false}:{compactMail?:boolean}) {
   const t = useTranslations('ws.chat.input');
   const { sendMessage, sendTypingIndicator, activeConversation, tenant, messages } = useChat();
   const email = activeConversation?.metadata?.channel === 'email' ? activeConversation.metadata : null;
@@ -147,6 +147,7 @@ export function MessageInput() {
   return (
     <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3 sm:p-4 safe-area-inset-bottom">
       {email && <div className="mb-3 text-sm text-gray-700 dark:text-gray-200 break-words">
+        {compactMail?<div className="flex items-center gap-2 font-medium"><Mail size={15}/>{String(email.mailbox)} → {visitorEmail}</div>:<>
         <strong>{String(email.subject || t('mailSubject'))}</strong>
         <div className="break-all">{String(email.mailbox)} → {visitorEmail}</div>
         {/^[1-9][0-9]{0,15}$/.test(String(email.matched_account)) && (
@@ -156,8 +157,9 @@ export function MessageInput() {
             {String(email.matched_name || t('mailMatch'))} · #{String(email.matched_account)} ↗
           </a>
         )}
+        </>}
         {(!!email.truncated || !!email.attachments) && <div>{t('mailPartial')}</div>}
-        <div role="status" className="text-amber-700 dark:text-amber-300">{mailError ? t('mailError') : !email.reply_enabled ? t('mailOff') : !replyId ? t('mailAnswered') : content && draftFor !== replyId ? t('mailChanged') : t('mailReview')}</div>
+        {(mailError||!email.reply_enabled||!replyId||(content&&draftFor!==replyId)||!compactMail)&&<div role="status" className="text-amber-700 dark:text-amber-300">{mailError ? t('mailError') : !email.reply_enabled ? t('mailOff') : !replyId ? t('mailAnswered') : content && draftFor !== replyId ? t('mailChanged') : t('mailReview')}</div>}
       </div>}
       {/* File previews */}
       {files.length > 0 && (
@@ -208,12 +210,13 @@ export function MessageInput() {
             type="button"
             onClick={() => { setAiOpen((v) => !v); setAiError(null); }}
             className={cn(
-              'p-3 rounded-xl transition-colors',
+              'inline-flex items-center gap-1.5 p-3 rounded-xl transition-colors',
               aiOpen ? 'text-purple-600 bg-purple-100 dark:bg-purple-900/40' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
             )}
             title={content.trim() ? t('aiRewrite') : t('aiGenerate')}
           >
             {aiBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
+            {compactMail&&<span className="hidden sm:inline text-sm font-medium">Aysel</span>}
           </button>
           {aiOpen && (
             <div className="absolute bottom-full left-0 mb-2 w-72 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg p-2 z-20">
@@ -299,7 +302,7 @@ export function MessageInput() {
 
       {/* Helper text - only on desktop */}
       <p className="hidden sm:block text-xs text-gray-400 mt-2">
-        {t('hint')}
+        {compactMail ? (content.trim() ? t('mailReview') : '') : t('hint')}
       </p>
     </div>
   );

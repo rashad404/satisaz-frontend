@@ -1,0 +1,74 @@
+// Local Next build with intercepted requests. No credentials or outbound activity.
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const origin='http://127.0.0.1:3113'
+const now=Date.now()
+function thread(id,name,box,subject,content,waiting=false){
+ const at=new Date(now-id*65000).toISOString()
+ return {id,status:'active',tenant_id:5,created_at:at,updated_at:at,unread_count:waiting?1:0,
+  visitor:{id,name,email:box?'customer'+id+'@example.invalid':null,metadata:{}},
+  metadata:box?{channel:'email',mailbox:box+'@sayt.az',subject,matched_account:'92',matched_name:name,reply_enabled:true}:{channel:'aysel'},
+  handler_type:box?'human':'ai',last_message:{created_at:at,content,sender_type:waiting?'visitor':box?'agent':'ai'},
+  messages:[{id:100+id,content,created_at:at,sender_type:'visitor',content_type:'text'}]}
+}
+const rows=[
+ thread(1,'Leyla Əliyeva','support','Hosting renewal','Can I renew for another year?',true),
+ thread(2,'Murad Abbasov',null,'','The Starter plan includes five mailboxes.'),
+ thread(3,'Aysu Quliyeva','sales','Business email for our team','We need ten mailboxes.',true),
+ thread(4,'Elvin Vəliyev','support','Domain transfer','We received your documents.')
+]
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
+ try{
+ for(const width of [1360,390]){
+  const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===390?'dark':'light'})
+  p.setDefaultTimeout(8500)
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  await p.addInitScript(()=>localStorage.setItem('token','local-inbox-fixture'))
+  await p.route('**/*',r=>{
+   const req=r.request(),url=new URL(req.url()),path=url.pathname
+   if(url.origin===origin&&req.method()==='GET')return r.continue()
+   if(url.hostname!=='127.0.0.1')return r.abort()
+   const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Credentials':'true'}
+   if(req.method()==='OPTIONS')return r.fulfill({headers:{...headers,'Access-Control-Allow-Headers':'authorization,content-type,accept,x-requested-with'},status:204})
+   const reply=data=>r.fulfill({headers,json:{status:'success',data}})
+   if(path.endsWith('/tenants/5'))return reply({id:5,name:'Sayt.az',slug:'sayt-az',role:'admin',is_owner:true})
+   if(path.endsWith('/conversations')){
+    const tab=url.searchParams.get('tab')||''
+    const search=url.searchParams.get('search')||''
+    const filtered=rows.filter(x=>(!tab.includes('_email')||x.metadata.channel==='email')&&(!tab.includes('_web')||x.metadata.channel==='aysel')&&(!tab.endsWith('_reply')||x.unread_count)&&JSON.stringify(x).includes(search))
+    return reply({data:filtered,current_page:1,last_page:1})
+   }
+   if(/conversations\/\d+$/.test(path))return reply(rows.find(x=>x.id===Number(path.split('/').at(-1))))
+   if(path.endsWith('/aysel-web'))return r.fulfill({headers,json:{generation:1,human:false,messages:[{id:1,type:'ai',text:'How can I help?',at:Math.floor(now/1000)}]}})
+   if(path.endsWith('/messages')&&req.method()==='POST')throw Error('Unexpected send')
+   return reply([])
+  })
+  await p.goto(origin+'/en/workspaces/5/inbox',{waitUntil:'domcontentloaded',timeout:30000})
+  const btn=name=>p.getByRole('button',{name,exact:true})
+  const person=name=>p.getByRole('button',{name:new RegExp(name)})
+  await person('Leyla').waitFor()
+  if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-list-'+width+'.png'})
+  await btn('Needs reply').click()
+  await person('Murad').waitFor({state:'hidden'})
+  assert.equal(await person('Aysu').count(),1)
+  await btn('Needs reply').click()
+  await btn('Email').click()
+  await p.getByRole('searchbox').fill('Hosting')
+  await person('Aysu').waitFor({state:'hidden'})
+  await person('Leyla').click()
+  await p.locator('a[href$="/admin/users/92"]').waitFor()
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+  if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-inbox-'+width+'.png'})
+  if(width===390)await p.locator('button:has(svg.lucide-arrow-left)').last().click()
+  await p.getByRole('searchbox').fill('')
+  await btn('Aysel').first().click()
+  await person('Murad').click()
+  await btn('Take over').waitFor()
+  assert.deepEqual(errors,[])
+  console.log(width,'filtered inbox, email account, search and Aysel takeover control passed')
+  await p.close()
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e.stack.slice(0,600));process.exitCode=1})

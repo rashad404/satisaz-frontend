@@ -27,13 +27,15 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+import s from './SaytInbox.module.css'
 interface ConversationHeaderProps {
+  compactMail?: boolean
   onBack?: () => void;
   showNotes?: boolean;
   onToggleNotes?: () => void;
 }
 
-export function ConversationHeader({ onBack, showNotes, onToggleNotes }: ConversationHeaderProps) {
+export function ConversationHeader({ onBack, showNotes, onToggleNotes, compactMail }: ConversationHeaderProps) {
   const t = useTranslations('ws.chat.header');
   const params = useParams();
   const lang = params.lang as string;
@@ -177,8 +179,9 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
     return null;
   };
 
+  const mail=compactMail?activeConversation.metadata:null
   return (
-    <div className="flex items-center justify-between p-3 sm:p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+    <div className={mail?s.mailStart:"flex items-center justify-between p-3 sm:p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"}>
       {/* Left: Back button (mobile) + Visitor info */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         {/* Back button - mobile only */}
@@ -190,6 +193,14 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
             <ArrowLeft className="h-5 w-5 text-gray-700 dark:text-gray-300" />
           </button>
         )}
+        {mail?<div className="min-w-0 flex-1">
+          <h2 title={String(mail.subject||'')}>{String(mail.subject||visitor?.email||'Email')}</h2>
+          <small>{/^[1-9][0-9]{0,15}$/.test(String(mail.matched_account))&&<>
+            <a target="_blank" rel="noopener noreferrer" href={'https://api.websiteca.com/admin/users/'+String(mail.matched_account)}>
+              {String(mail.matched_name||'Sayt.az')} #{String(mail.matched_account)} ↗
+            </a>{' · '}
+          </>}{visitor?.email}</small>
+        </div>:<>
         {visitor?.metadata?.avatar ? (
           <img
             src={visitor.metadata.avatar}
@@ -263,6 +274,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
             )}
           </div>
         </div>
+        </>}
       </div>
 
       {/* Right: Actions */}
@@ -284,7 +296,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
         )}
 
         {/* Save as Contact / Show Contact */}
-        {!activeConversation.contact_id && !contactSaved ? (
+        {!mail && (!activeConversation.contact_id && !contactSaved ? (
           <button
             onClick={() => setShowContactForm(true)}
             className="inline-flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400 bg-green-100 dark:bg-green-900/50 hover:bg-green-200 dark:hover:bg-green-900 active:bg-green-300 rounded-lg transition-colors"
@@ -302,7 +314,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes }: Convers
             <UserCheck className="h-4 w-4" />
             <span className="hidden sm:inline">{t('showContact')}</span>
           </Link>
-        ) : null}
+        ) : null)}
 
         {/* Takeover button (only show when AI is handling) */}
         {handler_type === 'ai' && status !== 'closed' && (

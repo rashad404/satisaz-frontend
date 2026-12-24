@@ -60,7 +60,7 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
     </header>
     <div ref={log} className="min-h-0 flex-1 space-y-4 overflow-auto p-4" role="log">
       {state?.messages.map(m=><div key={m.id} className={'w-fit max-w-[85%] rounded-2xl px-4 py-3 '+(m.type==='visitor'?'ml-auto bg-gray-100 dark:bg-gray-800':'bg-purple-50 dark:bg-purple-950')}>
-        <small className="flex gap-3 opacity-70">{m.type==='visitor'?visitor:m.author||'Aysel'} <time>{new Date(m.at*1000).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'})}</time></small>
+        <small className="flex gap-3 opacity-70">{m.type==='visitor'?visitor:m.author||'Aysel'} <time>{new Date(m.at*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit'})}</time></small>
         <p className="whitespace-pre-wrap break-words">{m.text}</p>
       </div>)}
     </div>
