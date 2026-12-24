@@ -85,13 +85,22 @@
   & .messageSample>small{display:block;margin:6px 0}
   & .growthPanel{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px;background:var(--wash);border-radius:14px}
   & .growthPanel progress{display:block;width:100%;height:9px;margin-top:10px;accent-color:var(--accent)}
-  & .resultHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px}
+  & .resultHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px}
   & .resultHead button{margin-left:5px}
-  & .resultMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px;margin-bottom:14px}
-  & .resultMetrics button{text-align:left;color:var(--muted);padding:12px}
-  & .resultMetrics strong{display:block;font-size:21px;color:var(--ink);margin-top:6px}
+  & .resultMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+  & .resultMetrics button:last-child{grid-column:span 2}
+  @container (min-width:560px){
+    & .resultMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @container (min-width:930px){
+    & .resultMetrics{grid-template-columns:repeat(6,minmax(0,1fr)) minmax(154px,1.4fr)}
+    & .resultMetrics button:last-child{grid-column:auto}
+  }
+  & .resultMetrics button{min-width:0;word-break:normal;overflow-wrap:normal;text-align:left;color:var(--muted);padding:12px}
+  & .resultMetrics strong{display:block;overflow-wrap:anywhere;font-size:21px;color:var(--ink);margin-top:6px}
   & :is(.resultMetrics,.resultHead) [aria-pressed=true]{color:var(--accent);background:var(--wash);border-color:var(--accent)}
   & .resultMetrics~small:last-of-type{margin-bottom:18px}
+  container-type:inline-size;
   padding:clamp(16px,3vw,32px);background:var(--paper);overflow-wrap:anywhere;
   & .journeyRow{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding:15px 0;border-bottom:1px solid var(--line)}
   & .journeyRow:first-child{padding-top:0;border:none}

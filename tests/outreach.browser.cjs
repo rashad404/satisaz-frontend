@@ -28,7 +28,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
         return Response.json(window.slow?{...data,recent:data.recent.map(x=>({...x,channel:'email'}))}:data)
       },tab,{1:'Aysu Nümunə'},[{id:5,product:'hosting'}])
       show('automations')</script>`})
-    if(!/^[a-z]+\.(css|mjs)$/.test(file))return route.abort()
+    if(!/^[a-z-]+\.(css|mjs)$/.test(file))return route.abort()
     return route.fulfill({contentType:file.endsWith('css')?'text/css':'application/javascript',body:fs.readFileSync(path.join(__dirname,'../components/sales',file))})
   })
   await p.goto('http://localhost/')
