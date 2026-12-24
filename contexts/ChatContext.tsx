@@ -315,6 +315,10 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
       return c;
     }));
 
+    if(message.metadata?.pendingQuestion||message.metadata?.answeredQuestion){
+      window.dispatchEvent(new Event('sayt:questions'))
+      if(message.metadata.pendingQuestion)playNotificationSound(isMutedRef.current,notificationSettingsRef.current.sound.new_message)
+    }
     // Play sound for visitor messages (respects both mute toggle and notification settings)
     if (message.sender_type === 'visitor') {
       console.log('[ChatContext] Playing message sound for visitor message, muted:', isMutedRef.current, 'setting:', notificationSettingsRef.current.sound.new_message);

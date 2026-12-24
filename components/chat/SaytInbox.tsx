@@ -11,6 +11,7 @@ import s from './SaytInbox.module.css'
 
 const channels:DeskTab[]=['desk','desk_email','desk_web']
 function needsReply(c:Conversation){
+  if(c.status!=='closed'&&c.pending_questions)return true
   return c.status!=='closed' && c.last_message?.sender_type==='visitor'
     && (c.metadata?.channel==='email'||c.handler_type==='human')
 }
@@ -48,9 +49,11 @@ export function SaytInbox(){
   },[latest?.id,latest?.sender_type,loadConversations])
   useEffect(()=>{
     const refresh=()=>{if(!document.hidden&&!list.current?.scrollTop)loadConversations()}
-    const timer=setInterval(refresh,30000)
+    const changed=()=>loadConversations()
+    window.addEventListener('sayt:questions',changed)
+    const timer=setInterval(refresh,20000)
     document.addEventListener('visibilitychange',refresh)
-    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
+    return ()=>{clearInterval(timer);window.removeEventListener('sayt:questions',changed);document.removeEventListener('visibilitychange',refresh)}
   },[loadConversations])
   const rows=conversations.filter(c=>{
     const source=c.metadata?.channel
@@ -89,7 +92,7 @@ export function SaytInbox(){
           const when=new Date(c.last_message?.created_at||c.updated_at)
           const day=stamp.format(when)
           const due=needsReply(c)
-          const status=c.status==='closed'?t('Bağlı','Closed','Закрыто'):due?waiting:
+          const status=c.status==='closed'?t('Bağlı','Closed','Закрыто'):due?(c.pending_questions?waiting+' · '+c.pending_questions:waiting):
             web?(c.handler_type==='human'?c.assigned_agent?.name||t('Komanda','Team','Команда'):t('Aysel cavab verir','Handled by Aysel','Отвечает Айсель')):
             t('Cavab verilib','Replied','Отвечено')
           return <button key={c.id} className={s.row} aria-current={active?.id===c.id} onClick={()=>selectConversation(c.id)}>

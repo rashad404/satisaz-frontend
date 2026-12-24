@@ -24,6 +24,7 @@ const rows=[
   const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===390?'dark':'light'})
   p.setDefaultTimeout(8500)
   const errors=[]
+  let answered=false
   p.on('pageerror',e=>errors.push(e.message))
   await p.addInitScript(()=>localStorage.setItem('token','local-inbox-fixture'))
   await p.route('**/*',r=>{
@@ -41,7 +42,16 @@ const rows=[
     return reply({data:filtered,current_page:1,last_page:1})
    }
    if(/conversations\/\d+$/.test(path))return reply(rows.find(x=>x.id===Number(path.split('/').at(-1))))
-   if(path.endsWith('/aysel-web'))return r.fulfill({headers,json:{generation:1,human:false,messages:[{id:1,type:'ai',text:'How can I help?',at:Math.floor(now/1000)}]}})
+   if(path.endsWith('/aysel-web')){
+     const body=req.postDataJSON()
+     if(body.action==='resolve'){
+       assert.equal(body.question,21)
+       assert.equal(body.text,'Specific reply')
+       answered=true
+     }else assert.equal(body.action,'status')
+     return r.fulfill({headers,json:{generation:1,human:false,pending:answered?[]:[{id:21,team:'technical',text:'Domain transfer?'}],
+       messages:[{id:1,type:'ai',text:'How can I help?',at:Math.floor(now/1000)}]}})
+   }
    if(path.endsWith('/messages')&&req.method()==='POST')throw Error('Unexpected send')
    return reply([])
   })
@@ -66,6 +76,13 @@ const rows=[
   await btn('Aysel').first().click()
   await person('Murad').click()
   await btn('Take over').waitFor()
+  await btn('Answer').click()
+  await p.getByRole('textbox').last().fill('Specific reply')
+  await btn('Send').click()
+  await btn('Answer').waitFor({state:'hidden'})
+  assert(answered)
+
+  assert(await btn('Take over').isVisible())
   assert.deepEqual(errors,[])
   console.log(width,'filtered inbox, email account, search and Aysel takeover control passed')
   await p.close()
