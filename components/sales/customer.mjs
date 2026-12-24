@@ -111,6 +111,8 @@ export function showCustomer(box,data,deal,sample,request){
       <button type="button" data-skip>Skip this follow-up</button></div>
       <small role="status"></small></details>`:unmatched?'<small>Check the service and expiry in Sayt before contacting this customer.</small>':deal.stage==='expiring'&&['ready','monitor'].includes(priority?.decision?.code)?'<small>Automatic expiry reminders · No approval needed.</small>':'<small>Outreach paused for this opportunity.</small>'}
     ${data.contactHistory?.length?`<details><summary>Contact history · ${data.contactHistory.length}</summary>${data.contactHistory.map(x=>`<div class="history">${esc(x.channel==='sms'?'SMS':'Email')} · ${esc(x.state)}<small>${esc(x.source==='alert'?'Alert':'Satis')} · ${date(x.at)}</small></div>`).join('')}</details>`:''}
+    ${data.visitIntent?.decision?line('Visit assessment',({quiet:'Dismissed · Give space',conversation:'Replied to Aysel',observe:'No action needed',direct_help:'Domain result · Direct help',consider_analysis:'Mixed signals · Analysis candidate'})[data.visitIntent.decision]):''}
+    ${data.journey?.length?`<details><summary>Customer journey · ${data.journey.length}</summary>${data.journey.map(x=>line(({home:'Home',domain:'Domain',hosting:'Hosting',email:'Business email',support:'Support',website:'Website'}[x.product]||x.product)+' · '+x.action,date(x.at)+' · '+x.source)).join('')}</details>`:''}
     <details open><summary>Pages & actions · ${p.visits.length}</summary>
       ${device?`<dl>${row('Browser',device.browser)}${row('Device',[device.device,device.os].filter(Boolean).join(' · '))}${row('Language',device.locale)}
         ${'ip' in device?row('Last IP',device.ip):''}</dl>

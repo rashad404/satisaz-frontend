@@ -96,22 +96,26 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     if(backdropPress&&outside(event))dialog.close()
     backdropPress=false
   }
-  let turns=[],turnSearch='',flaggedOnly=false,threadId=''
+  let turns=[],turnSearch='',flaggedOnly=false,threadId='',reviewOnly=false
+  const recoveryLabel=value=>({corrected:'Corrected',help_offered:'Help offered'})[value]
   function renderTurns(){
-    const list=turns.filter(row=>(!flaggedOnly||row.flagged)&&(!threadId||row.chat===threadId)&&
-      searchable([row.question,row.id,row.action,row.outcome,row.status].join(' ')).includes(searchable(turnSearch.replace(/^#/,''))))
+    const list=turns.filter(row=>(!reviewOnly||row.recovery)&&(!flaggedOnly||row.flagged)&&(!threadId||row.chat===threadId)&&
+      searchable([row.question,row.id,row.action,row.outcome,row.status,row.review_codes,recoveryLabel(row.recovery)].join(' ')).includes(searchable(turnSearch.replace(/^#/,''))))
     $('#turns').innerHTML=list.map(row=>`<button class="deal traceRow" data-turn="${esc(row.id)}">
       <span class="identity"><b>${row.flagged?'★ ':''}${esc(row.question||'Request')}</b><small>${date(row.at/1000)} · #${esc(row.id.slice(0,8))}</small></span>
-      <span>${esc(row.action||'No action')}</span><span>${esc(row.status)}</span>
+      <span>${esc(row.action||'No action')}</span><span>${esc(recoveryLabel(row.recovery)||row.status)}</span>
       <span>${esc(row.outcome==='none'?'No follow-up':row.outcome)}<small>${row.ms} ms</small></span>${icon('next')}</button>`).join('')||'<div class="empty">No matching Claude turns recorded.</div>'
   }
   async function inspector(){
     const container=$('#results')
-    container.innerHTML='<div class="reports"><h2>Aysel inspector</h2><small>Local Claude conversations · last 7 days · sensitive fields filtered</small></div><div class="filters"><input type="search" aria-label="Find message" placeholder="Message or request ID"><button data-flagged="1">Flagged only</button><button data-allturns="1">All conversations</button></div><div id="turns">Loading…</div>'
+    container.innerHTML='<div class="reports"><h2>Aysel inspector</h2><small>Aysel conversations · last 7 days · sensitive fields filtered</small></div><div class="filters"><input type="search" aria-label="Find message" placeholder="Message or request ID"><button data-reviewed="1">Review issues</button><button data-flagged="1">Flagged only</button><button data-allturns="1">All conversations</button></div><div id="turns">Loading…</div>'
     const rows=$('#turns')
     const searchBox=container.querySelector('input')
     searchBox.value=turnSearch
     searchBox.oninput=e=>{turnSearch=e.target.value;renderTurns()}
+    const issues=container.querySelector('[data-reviewed]')
+    issues.setAttribute('aria-pressed',String(reviewOnly))
+    issues.onclick=()=>{reviewOnly=!reviewOnly;issues.setAttribute('aria-pressed',String(reviewOnly));renderTurns()}
     container.querySelector('[data-flagged]').setAttribute('aria-pressed',String(flaggedOnly))
     container.querySelector('[data-allturns]').hidden=!threadId
     try{
@@ -121,7 +125,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
       if(disposed||!rows.isConnected)return
       turns=data.turns
       renderTurns()
-    }catch{rows.textContent='Inspector unavailable. Check your Satis permissions and local adapter.'}
+    }catch{rows.textContent='Inspector unavailable. Check your Satis access and gateway connection.'}
   }
   async function inspectTurn(id,flag){
     selected={id}
@@ -140,20 +144,32 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
       if(row)row.flagged=turn.flagged
       if($('#turns'))renderTurns()
       box.innerHTML=`<div class="channels"><button data-flag="${turn.flagged?'off':'on'}">${turn.flagged?'Remove flag':'Flag for review'}</button><button data-thread="1">View conversation</button></div>
-        ${field('Visitor',data.question)}${field('Approved reply',data.reply)}
+        ${field('Visitor',data.question)}${field('Final reply',data.reply)}
         ${field('Follow-up',data.followUp?data.followUp.text+' ('+data.followUp.delaySeconds+' s)':'None')}
         ${field('Browser outcome',turn.outcome+(turn.changed?' · '+date(turn.changed/1000):''))}
-        ${field('Model',data.model)}${field('Review',data.review)}
+        ${field('Model',data.model)}${field('First review',data.review)}
         ${m.reviewCodes?.length?field('Review reason',m.reviewCodes.join(', ')):''}
+        ${m.recovery?field('Outcome',recoveryLabel(m.recovery))+
+          field('First action',m.firstAction)+field('Correction attempts',m.attempts-1)+
+          (m.attempts===2?field('Second review',data.retryReview||m.retryStatus)+field('Second action',m.retryAction):'')+
+          (m.retryCodes?.length?field('Second rejection',m.retryCodes.join(', ')):'')+
+          (m.recoveryReason?field('Reason for offering help',m.recoveryReason):''):''}
         ${field('Result',[m.status,m.stage,m.reason,m.failure,m.providerStatus].filter(Boolean).join(' · '))}
         ${field('Workspace',[m.screen,m.step,m.action].filter(Boolean).join(' → '))}
         ${field('Timing','Total '+m.ms+' ms · Draft '+(m.draftMs??'?')+' ms · Review '+(m.reviewMs??'?')+' ms')}
         <details><summary>Model input</summary><pre>${esc(JSON.stringify(data.prompt,null,2))}</pre>${field('System prompt fingerprint',data.systemHash)}</details>
+        ${data.retry?'<details><summary>Correction attempt</summary><pre>'+esc(JSON.stringify(data.retry,null,2))+'</pre></details>':''}
         <details><summary>Original model response</summary><pre>${esc(JSON.stringify(data.original,null,2))}</pre></details>
         <details><summary>Diagnostics</summary><pre>${esc(JSON.stringify(m,null,2))}</pre></details>`
     }catch{box.textContent='Message unavailable. Refresh the inspector.'}
   }
   function operations(){
+    if(tab==='greetings'&&board.manager){
+      const rows=board.greetings||[]
+      $('#results').innerHTML='<div class="reports"><h2>Aysel greetings</h2><small>Last 30 days · New purchases within 7 days of the latest linked reply. Revenue can overlap campaign reporting.</small>'+
+        (rows.map(row=>'<div class="history"><b>'+esc(row.wording||row.greeting)+'</b><small>'+esc(row.language.toUpperCase())+' · '+row.shown+' shown · '+row.replies+' replied · '+row.dismissed+' dismissed · '+row.purchases+' purchases · '+(Object.entries(row.revenue).map(([currency,cents])=>(cents/100).toFixed(2)+' '+esc(currency)).join(' + ')||'0')+'</small></div>').join('')||'<p>No greetings recorded yet.</p>')+'</div>'
+      return
+    }
     if(tab==='inspector')return inspector()
     if(tab==='approvals'&&board.canApprove){
       const panel=document.createElement('div')
@@ -231,13 +247,13 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     $('#mode').textContent=board.sample?'Sample data':board.local?'Local Sayt data':board.manager?'Workspace':'My assignments'
     $('#stamp').textContent=['growth','automations'].includes(tab)?'':'Updated '+date(board.now)
     if(tab==='approvals'&&!board.canApprove)tab=salesHome(board)
-    const special=['review','growth','legacy','automations','inspector','approvals'].includes(tab)
+    const special=['review','growth','legacy','automations','inspector','approvals','greetings'].includes(tab)
     const home=salesHome(board)
     $('#policy').textContent=board.local||board.sample?'Local preview · No messages sent':special?'':'Sales follow-ups require owner approval.'
     $('.deskMenu').hidden=!standalone||!board.manager
     $('#deskLinks').innerHTML=standalone&&board.manager?`<button data-tab="${home}">Sales</button><button data-tab="review">Inbox · Support review</button><button data-tab="growth">${board.sample?'Campaign drafts':'Campaigns'}</button>${board.sample?'':'<button data-tab="automations">Automations</button>'}`:''
     const views={[home]:'Sales',...(board.canApprove?{approvals:'Approvals'}:{}),...(home!=='activity'&&board.visitors?{activity:'Activity'}:{})}
-    const more=Object.fromEntries(Object.entries(tabs).filter(([key])=>key!==home))
+    const more=Object.fromEntries(Object.entries({...tabs,...(board.manager&&board.greetings?{greetings:'Aysel greetings'}:{})}).filter(([key])=>key!==home))
     $('#areas').innerHTML=Object.entries(views).map(([key,label])=>
       `<button data-tab="${key}" aria-pressed="${tab===key}">${label}</button>`).join('')+
       `<select aria-label="More sales views"><option disabled ${Object.hasOwn(more,tab)?'':'selected'}>More</option>${options(more,tab)}</select>`+
