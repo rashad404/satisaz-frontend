@@ -11,6 +11,15 @@ import {ChatWindow} from './ChatWindow'
 import s from './SaytInbox.module.css'
 
 const channels:DeskTab[]=['desk','desk_email','desk_web']
+// conversation.new can arrive before either the first message or updated_at.
+function activityTime(c:Conversation){
+  for(const raw of [c.last_message?.created_at,c.updated_at,c.created_at]){
+    if(!raw)continue
+    const time=Date.parse(raw)
+    if(Number.isFinite(time))return time
+  }
+  return null
+}
 function needsReply(c:Conversation){
   if(c.status!=='closed'&&c.pending_questions)return true
   return c.status!=='closed' && c.last_message?.sender_type==='visitor'
@@ -59,7 +68,7 @@ export function SaytInbox(){
   const rows=conversations.filter(c=>{
     const source=c.metadata?.channel
     return (source==='email'||source==='aysel')&&(channel==='desk'||(channel==='desk_email'?source==='email':source==='aysel'))&&(!pending||needsReply(c))
-  }).sort((a,b)=>Number(!!b.overdue)-Number(!!a.overdue)||Number(!!b.pending_questions)-Number(!!a.pending_questions)||Date.parse(b.updated_at)-Date.parse(a.updated_at)||b.id-a.id)
+  }).sort((a,b)=>Number(!!b.overdue)-Number(!!a.overdue)||Number(!!b.pending_questions)-Number(!!a.pending_questions)||(activityTime(b)??0)-(activityTime(a)??0)||b.id-a.id)
   const labels={desk:t('Hamısı','All','Все'),desk_email:t('E-poçt','Email','Почта'),desk_web:'Aysel'}
   const waiting=t('Cavab gözləyir','Needs reply','Ждут ответа')
   const mute=isMuted?t('Səsi aç','Unmute','Включить звук'):t('Səsi söndür','Mute','Выключить звук')
@@ -91,15 +100,15 @@ export function SaytInbox(){
           const web=c.metadata?.channel==='aysel'
           const sales=c.metadata?.mailbox==='sales@sayt.az'
           const name=c.visitor?.name||c.visitor?.email||t('Ziyarətçi','Visitor','Посетитель')
-          const when=new Date(c.last_message?.created_at||c.updated_at)
-          const day=stamp.format(when)
+          const when=activityTime(c)
+          const day=when===null?'':stamp.format(when)
           const due=needsReply(c)
           const status=c.status==='closed'?t('Bağlı','Closed','Закрыто'):due?(c.overdue?t('Gecikir','Overdue','Просрочено')+' · '+c.pending_questions:c.pending_questions?waiting+' · '+c.pending_questions:waiting):
             web?(c.handler_type==='human'?c.assigned_agent?.name||t('Komanda','Team','Команда'):t('Aysel cavab verir','Handled by Aysel','Отвечает Айсель')):
             t('Cavab verilib','Replied','Отвечено')
           return <button key={c.id} className={s.row} aria-current={active?.id===c.id} onClick={()=>selectConversation(c.id)}>
             <span className={s.person}>{!!c.unread_count&&<i className={s.dot}/>}<strong>{name}</strong>
-              <time title={day+' · '+clock.format(when)+' Baku'}>{day===today?clock.format(when):day.slice(0,-5)}</time></span>
+              {when!==null&&<time title={day+' · '+clock.format(when)+' Baku'}>{day===today?clock.format(when):day.slice(0,-5)}</time>}</span>
             {!web&&<span className={s.subject}>{String(c.metadata?.subject||t('Mövzusuz','No subject','Без темы'))}</span>}
             <span className={s.snippet}>{c.last_message?.content?.trim().split('\n')[0]}</span>
             <span className={s.meta}>

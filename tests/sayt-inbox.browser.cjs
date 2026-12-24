@@ -13,6 +13,9 @@ function thread(id,name,box,subject,content,waiting=false){
   messages:[{id:100+id,content,created_at:at,sender_type:'visitor',content_type:'text'}]}
 }
 const rows=[
+ {id:5,status:'active',handler_type:'ai',visitor:{id:5,name:'Fresh chat'},metadata:{channel:'aysel'},created_at:'2026-12-24T18:13:50Z'},
+ {id:6,status:'active',handler_type:'ai',visitor:{id:6,name:'No date'},metadata:{channel:'aysel'},updated_at:'invalid'},
+
  thread(1,'Leyla Əliyeva','support','Hosting renewal','Can I renew for another year?',true),
  thread(2,'Murad Abbasov',null,'','The Starter plan includes five mailboxes.'),
  thread(3,'Aysu Quliyeva','sales','Business email for our team','We need ten mailboxes.',true),
@@ -71,6 +74,8 @@ const rows=[
   const btn=name=>p.getByRole('button',{name,exact:true})
   const person=name=>p.getByRole('button',{name:new RegExp(name)})
   await person('Leyla').waitFor()
+  assert.match(await person('Fresh chat').locator('time').getAttribute('title'),/22:13 Baku/)
+  assert.equal(await person('No date').locator('time').count(),0)
   if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-list-'+width+'.png'})
   await btn('Needs reply').click()
   await btn('Re-evaluate all pending questions').click()
