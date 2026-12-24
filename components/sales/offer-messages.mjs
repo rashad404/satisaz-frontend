@@ -75,7 +75,7 @@ export function offerMessages(row,o,birthday,days,writing){
 export function messagePreview(row,o,birthday,valid,writing){
   const {html,subject,sms}=offerMessages(row,o,birthday,valid,writing)
   const email=row.channels.includes('email'),both=row.channels.length===2
-  const source=key=>writing?.[key]?'Aysel + template':'Local template'
+  const source=key=>writing?.[key]?'Aysel + template':'Template'
   return `<section class="offerPreview">
     <div class="switches">${row.channels.map(key=>`<button type="button" data-channel="${key}" aria-pressed="${key===row.channels[0]}">${key==='email'?'Email':'SMS'}</button>`).join('')}</div>
     ${email?`<div data-panel="email"><p>${source('email')} · Subject</p><strong lang="az">${escape(subject)}</strong><div class="offerMail">${html}</div></div>`:''}

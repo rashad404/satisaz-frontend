@@ -257,7 +257,10 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     $('#areas').innerHTML=Object.entries(views).map(([key,label])=>
       `<button data-tab="${key}" aria-pressed="${tab===key}">${label}</button>`).join('')+
       `<select aria-label="More sales views"><option disabled ${Object.hasOwn(more,tab)?'':'selected'}>More</option>${options(more,tab)}</select>`+
+      (board.canApprove&&section==='sales'?'<button data-offers>Offer Lab</button>':'')+
       (board.manager&&board.inspectable?`<button class="inspectorLink" data-tab="inspector" aria-pressed="${tab==='inspector'}">${icon('search')}Aysel inspector</button>`:'')
+    const lab=$('#areas [data-offers]')
+    if(lab)lab.onclick=()=>location.assign(standalone?'/sales/offers':location.pathname.replace(/\/$/,'')+'/offers')
     $('#areas select').onchange=e=>navigate(e.target.value)
     $('.saleswrap').classList.toggle('queueView',tab==='priority')
     $('#stats').hidden=special||tab==='priority'||tab==='activity'
