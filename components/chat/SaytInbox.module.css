@@ -39,6 +39,8 @@
 .tag[data-channel=support] {color:var(--support);background:var(--support-bg)}
 .tag[data-channel=sales] {color:var(--sales);background:var(--sales-bg)}
 .due {color:var(--waiting);font-weight:600}
+.overdue {color:#ad2821;background:#ffe8e6;padding:3px 7px;border-radius:7px;font-weight:650}
+:global(.dark) .overdue {background:#4e2229;color:#ffb5b0}
 .detail {flex:1;min-width:0;min-height:0}
 .letter {max-width:800px;margin-inline:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:15px;padding:clamp(14px,2vw,22px);overflow-wrap:anywhere}
 .letter[data-outgoing=true]{background:var(--wash)}

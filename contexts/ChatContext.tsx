@@ -219,6 +219,12 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
     });
   }, []);
 
+  useEffect(()=>{
+    const alert=()=>playNotificationSound(isMutedRef.current,notificationSettingsRef.current.sound.new_message)
+    window.addEventListener('sayt:overdue',alert)
+    return ()=>window.removeEventListener('sayt:overdue',alert)
+  },[])
+
   // WebSocket event handlers
   const handleNewConversation = useCallback((event: NewConversationEvent) => {
     // Only add to queue if it's actually a queued, unassigned conversation

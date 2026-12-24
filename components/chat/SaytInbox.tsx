@@ -58,7 +58,7 @@ export function SaytInbox(){
   const rows=conversations.filter(c=>{
     const source=c.metadata?.channel
     return (source==='email'||source==='aysel')&&(channel==='desk'||(channel==='desk_email'?source==='email':source==='aysel'))&&(!pending||needsReply(c))
-  }).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)||b.id-a.id)
+  }).sort((a,b)=>Number(!!b.overdue)-Number(!!a.overdue)||Number(!!b.pending_questions)-Number(!!a.pending_questions)||Date.parse(b.updated_at)-Date.parse(a.updated_at)||b.id-a.id)
   const labels={desk:t('Hamısı','All','Все'),desk_email:t('E-poçt','Email','Почта'),desk_web:'Aysel'}
   const waiting=t('Cavab gözləyir','Needs reply','Ждут ответа')
   const mute=isMuted?t('Səsi aç','Unmute','Включить звук'):t('Səsi söndür','Mute','Выключить звук')
@@ -92,7 +92,7 @@ export function SaytInbox(){
           const when=new Date(c.last_message?.created_at||c.updated_at)
           const day=stamp.format(when)
           const due=needsReply(c)
-          const status=c.status==='closed'?t('Bağlı','Closed','Закрыто'):due?(c.pending_questions?waiting+' · '+c.pending_questions:waiting):
+          const status=c.status==='closed'?t('Bağlı','Closed','Закрыто'):due?(c.overdue?t('Gecikir','Overdue','Просрочено')+' · '+c.pending_questions:c.pending_questions?waiting+' · '+c.pending_questions:waiting):
             web?(c.handler_type==='human'?c.assigned_agent?.name||t('Komanda','Team','Команда'):t('Aysel cavab verir','Handled by Aysel','Отвечает Айсель')):
             t('Cavab verilib','Replied','Отвечено')
           return <button key={c.id} className={s.row} aria-current={active?.id===c.id} onClick={()=>selectConversation(c.id)}>
@@ -105,7 +105,7 @@ export function SaytInbox(){
                 {web?<MessageCircle size={13}/>:<Mail size={13}/>}
                 {web?'Aysel':sales?t('Satış','Sales','Продажи'):t('Dəstək','Support','Поддержка')}
               </span>
-              <span className={due?s.due:undefined}>{status}</span>
+              <span className={c.overdue?s.overdue:due?s.due:undefined}>{status}</span>
             </span>
           </button>
         })}

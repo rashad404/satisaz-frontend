@@ -119,6 +119,7 @@ export type ContentType = 'text' | 'image' | 'file';
 export interface Conversation {
   id: number;
   pending_questions?: number;
+  overdue?: boolean;
   waiting_since?: string | null; // visitor's last message time when they are waiting for our reply
   tenant_id: number;
   visitor_id: number;

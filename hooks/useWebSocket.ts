@@ -168,6 +168,10 @@ export function useWebSocket(options: WebSocketHookOptions) {
         console.log('[WebSocket] Received conversation.transferred event:', e);
         onConversationTransferred?.(e);
       })
+      .listen('.question.overdue', () => {
+        window.dispatchEvent(new Event('sayt:questions'))
+        window.dispatchEvent(new Event('sayt:overdue'))
+      })
       .listen('.message.new', (e: NewMessageEvent) => {
         console.log('[WebSocket] Received message.new on tenant channel:', e);
         onNewMessage?.(e);
