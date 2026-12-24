@@ -1592,7 +1592,7 @@
       "input": {
         "attachFiles": "Attach files",
         "mailSubject": "No subject",
-        "mailMatch": "Possible account match",
+        "mailMatch": "Sayt.az account",
         "mailPartial": "Check the mailbox for the full email and files.",
         "mailError": "Delivery unconfirmed. Check before trying again.",
         "mailOff": "Sending is off. You can still draft a reply.",

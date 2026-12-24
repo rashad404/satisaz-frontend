@@ -148,8 +148,14 @@ export function MessageInput() {
     <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3 sm:p-4 safe-area-inset-bottom">
       {email && <div className="mb-3 text-sm text-gray-700 dark:text-gray-200 break-words">
         <strong>{String(email.subject || t('mailSubject'))}</strong>
-        <div>{String(email.mailbox)} → {visitorEmail} · {t('unverified')}</div>
-        {!!email.matched_account && <div>{t('mailMatch')} #{String(email.matched_account)}</div>}
+        <div className="break-all">{String(email.mailbox)} → {visitorEmail}</div>
+        {/^[1-9][0-9]{0,15}$/.test(String(email.matched_account)) && (
+          <a className="inline-flex items-center gap-1 font-medium text-purple-700 underline underline-offset-2 dark:text-purple-300"
+            href={'https://api.websiteca.com/admin/users/'+String(email.matched_account)}
+            target="_blank" rel="noopener noreferrer" title={t('mailMatch')}>
+            {String(email.matched_name || t('mailMatch'))} · #{String(email.matched_account)} ↗
+          </a>
+        )}
         {(!!email.truncated || !!email.attachments) && <div>{t('mailPartial')}</div>}
         <div role="status" className="text-amber-700 dark:text-amber-300">{mailError ? t('mailError') : !email.reply_enabled ? t('mailOff') : !replyId ? t('mailAnswered') : content && draftFor !== replyId ? t('mailChanged') : t('mailReview')}</div>
       </div>}

@@ -1590,7 +1590,7 @@
       "input": {
         "attachFiles": "Fayl əlavə et",
         "mailSubject": "Mövzusuz məktub",
-        "mailMatch": "E-poçt ünvanı uyğun gələn hesab",
+        "mailMatch": "Sayt.az hesabı",
         "mailPartial": "Tam məktub və fayllar poçt qutusundadır.",
         "mailError": "Göndəriş təsdiqlənmədi. Təkrar göndərməzdən əvvəl yoxlayın.",
         "mailOff": "Göndəriş bağlıdır. Cavab hazırlaya bilərsiniz.",

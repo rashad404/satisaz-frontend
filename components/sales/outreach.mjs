@@ -80,7 +80,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
   const service=x=>x.product||byDeal.get(x.deal)?.product
   const reminder=(copy,medium)=>{
     if(!copy)return '<p>Message unavailable. Refresh to try again.</p>'
-    const {subject,body,button:caption,url}=copy
+    const {subject,body,button:caption,url}=medium==='sms'&&copy.sms?copy.sms:copy
     const email=medium==='email'
     return '<div class="messageSample"><small>'+channel[medium]+'</small>'+
       (email?'<strong>'+h(subject)+'</strong>':'')+'<p>'+h(body)+'</p>'+
