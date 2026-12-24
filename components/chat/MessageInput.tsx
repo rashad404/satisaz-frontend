@@ -9,7 +9,12 @@ import { cn } from '@/lib/utils';
 
 export function MessageInput() {
   const t = useTranslations('ws.chat.input');
-  const { sendMessage, sendTypingIndicator, activeConversation, tenant } = useChat();
+  const { sendMessage, sendTypingIndicator, activeConversation, tenant, messages } = useChat();
+  const email = activeConversation?.metadata?.channel === 'email' ? activeConversation.metadata : null;
+  const latest = email ? [...messages].reverse().find(m => m.sender_type !== 'system') : null;
+  const replyId = latest?.sender_type === 'visitor' ? latest.id : undefined;
+  const [draftFor, setDraftFor] = useState<number>();
+  const [mailError, setMailError] = useState(false);
   const [content, setContent] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [isSending, setIsSending] = useState(false);
@@ -27,6 +32,7 @@ export function MessageInput() {
         instruction: aiInstruction.trim() || undefined,
         current_text: content.trim() || undefined,
       });
+      setDraftFor(replyId);
       setContent(res.data.text);
       setAiInstruction('');
       setAiOpen(false);
@@ -48,6 +54,7 @@ export function MessageInput() {
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleContentChange = useCallback((e: ChangeEvent<HTMLTextAreaElement>) => {
+    if (!content.trim() || !e.target.value.trim()) setDraftFor(replyId);
     setContent(e.target.value);
 
     // Auto-resize textarea
@@ -56,6 +63,7 @@ export function MessageInput() {
     textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px';
 
     // Send typing indicator
+    if (email) return;
     if (e.target.value.length > 0) {
       sendTypingIndicator(true);
 
@@ -69,7 +77,7 @@ export function MessageInput() {
         sendTypingIndicator(false);
       }, 2000);
     }
-  }, [sendTypingIndicator]);
+  }, [sendTypingIndicator, email, replyId, content]);
 
   const handleFileSelect = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(e.target.files || []);
@@ -89,12 +97,14 @@ export function MessageInput() {
   const handleSend = useCallback(async () => {
     if ((!content.trim() && files.length === 0) || isSendingRef.current || !activeConversation) return;
 
+    if (email && (!email.reply_enabled || !replyId || draftFor !== replyId || files.length)) return;
+    setMailError(false);
     isSendingRef.current = true;
     setIsSending(true);
-    sendTypingIndicator(false);
+    if (!email) sendTypingIndicator(false);
 
     try {
-      await sendMessage(content.trim(), files.length > 0 ? files : undefined, alsoEmail && !!visitorEmail);
+      await sendMessage(content.trim(), files.length > 0 ? files : undefined, !email && alsoEmail && !!visitorEmail, replyId);
       setAlsoEmail(false);
       setContent('');
       setFiles([]);
@@ -104,19 +114,19 @@ export function MessageInput() {
         textareaRef.current.style.height = 'auto';
       }
     } catch (error) {
-      console.error('Failed to send message:', error);
+      if (email) setMailError(true); else console.error('Failed to send message:', error);
     } finally {
       isSendingRef.current = false;
       setIsSending(false);
     }
-  }, [content, files, activeConversation, sendMessage, sendTypingIndicator, alsoEmail, visitorEmail]);
+  }, [content, files, activeConversation, sendMessage, sendTypingIndicator, alsoEmail, visitorEmail, email, draftFor, replyId]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (!email && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
-  }, [handleSend]);
+  }, [handleSend, email]);
 
   const getFileIcon = (file: File) => {
     if (file.type.startsWith('image/')) {
@@ -136,6 +146,13 @@ export function MessageInput() {
 
   return (
     <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3 sm:p-4 safe-area-inset-bottom">
+      {email && <div className="mb-3 text-sm text-gray-700 dark:text-gray-200 break-words">
+        <strong>{String(email.subject || t('mailSubject'))}</strong>
+        <div>{String(email.mailbox)} → {visitorEmail} · {t('unverified')}</div>
+        {!!email.matched_account && <div>{t('mailMatch')} #{String(email.matched_account)}</div>}
+        {(!!email.truncated || !!email.attachments) && <div>{t('mailPartial')}</div>}
+        <div role="status" className="text-amber-700 dark:text-amber-300">{mailError ? t('mailError') : !email.reply_enabled ? t('mailOff') : !replyId ? t('mailAnswered') : content && draftFor !== replyId ? t('mailChanged') : t('mailReview')}</div>
+      </div>}
       {/* File previews */}
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-3">
@@ -173,6 +190,7 @@ export function MessageInput() {
       <div className="flex items-end gap-2">
         {/* File upload button */}
         <button
+          hidden={!!email}
           onClick={() => fileInputRef.current?.click()}
           className="p-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 rounded-xl transition-colors flex-shrink-0"
           title={t('attachFiles')}
@@ -210,7 +228,7 @@ export function MessageInput() {
             </div>
           )}
         </div>
-        {visitorEmail && (
+        {!email && visitorEmail && (
           <button
             type="button"
             onClick={() => setAlsoEmail((v) => !v)}
@@ -256,7 +274,8 @@ export function MessageInput() {
         {/* Send button */}
         <button
           onClick={handleSend}
-          disabled={(!content.trim() && files.length === 0) || isSending}
+          aria-label={email ? t('mailSend') : undefined}
+          disabled={(!content.trim() && files.length === 0) || isSending || (!!email && (!email.reply_enabled || !replyId || draftFor !== replyId || !!files.length))}
           className={cn(
             'p-3 rounded-xl transition-colors flex-shrink-0',
             content.trim() || files.length > 0

@@ -89,7 +89,7 @@ interface ChatContextValue {
   loadMoreConversations: () => Promise<void>;
   loadQueue: () => Promise<void>;
   selectConversation: (conversationId: number | null) => Promise<void>;
-  sendMessage: (content: string, files?: File[], alsoEmail?: boolean) => Promise<void>;
+  sendMessage: (content: string, files?: File[], alsoEmail?: boolean, replyToMessage?: number) => Promise<void>;
   acceptConversation: (conversationId: number) => Promise<void>;
   takeoverConversation: (conversationId: number) => Promise<void>;
   closeConversation: (conversationId: number) => Promise<void>;
@@ -695,11 +695,11 @@ export function ChatProvider({ children, tenantId }: ChatProviderProps) {
   }, []);
 
   // Send message
-  const sendMessage = useCallback(async (content: string, files?: File[], alsoEmail?: boolean) => {
+  const sendMessage = useCallback(async (content: string, files?: File[], alsoEmail?: boolean, replyToMessage?: number) => {
     if (!activeConversation) return;
 
     try {
-      const response = await chatApi.messages.send(tenantId, activeConversation.id, { content, files, alsoEmail });
+      const response = await chatApi.messages.send(tenantId, activeConversation.id, { content, files, alsoEmail, replyToMessage });
       // The server keeps Aysel out of the chat for 30 minutes after a manual reply
       if (activeConversation.ai_assist) {
         applyAiAssist(activeConversation.id, {

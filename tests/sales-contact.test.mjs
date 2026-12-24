@@ -14,13 +14,20 @@ test('one matching service gets its Baku expiry and an editable email separate f
   assert.match(drafts.subject,/demo\.example/)
   assert.match(drafts.email,/23 dekabr 2026/)
   for(const field of ['subject','whatsapp','call'])assert.match(drafts[field],/23 dekabr 2026/)
-  assert.match(drafts.email,/https:\/\/sayt.az\/dashboard\/my-hostings/)
+  assert.match(drafts.email,/https:\/\/sayt.az\/hostinqi-yenile/)
   assert.doesNotMatch(drafts.email,/other\.example/)
   assert.notEqual(drafts.email,drafts.whatsapp)
   assert.notEqual(drafts.call,drafts.whatsapp)
   assert.equal(contactDrafts(deal,{services:{}},'generic').target,'')
   const two={total:2,items:Array(2).fill(profile.services.hosting.items[1])}
   assert.equal(contactDrafts(deal,{services:{hosting:two}},'generic').target,'')
+})
+test('expired service emails point to the correct renewal page without asking for a reply',()=>{
+  for(const product of ['hosting','domain']){
+    const draft=contactDrafts({...deal,product,stage:'lapsed'},profile,'')
+    assert.ok(draft.email.includes('https://sayt.az/'+(product==='hosting'?'hostinqi-yenile':'domeni-yenile')))
+    assert.doesNotMatch(draft.email,/cavab yazın|Mövcud imkanları/)
+  }
 })
 test('Azerbaijani month names are independent of system language packs',()=>{
   const months='yanvar fevral mart aprel may iyun iyul avqust sentyabr oktyabr noyabr dekabr'.split(' ')

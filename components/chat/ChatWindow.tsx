@@ -145,7 +145,7 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
         </div>
 
         {/* Message input */}
-        {activeConversation.status !== 'closed' && <MessageInput />}
+        {activeConversation.status !== 'closed' && <MessageInput key={activeConversation.id} />}
 
         {/* Closed indicator */}
         {activeConversation.status === 'closed' && (

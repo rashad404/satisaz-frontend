@@ -262,6 +262,7 @@ export const messagesApi = {
       });
     }
 
+    if (data.replyToMessage) formData.append('reply_to_message', String(data.replyToMessage));
     if (data.alsoEmail) {
       formData.append('also_email', '1');
     }

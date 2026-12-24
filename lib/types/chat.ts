@@ -282,6 +282,7 @@ export interface ConversationFilters {
 export interface SendMessageData {
   content?: string;
   files?: File[];
+  replyToMessage?: number;
   alsoEmail?: boolean; // also e-mail this text to the visitor
 }
 

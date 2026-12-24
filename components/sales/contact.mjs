@@ -14,7 +14,7 @@ export function expiryAz(seconds){
 export function contactDrafts(deal,profile,message){
   const sign='\n\nHörmətlə,\nSayt.az komandası'
   const greeting='Salam!'
-  const help='Kömək lazımdırsa, bu məktuba cavab yazın.'
+  const help='Kömək lazımdırsa, Sayt.az-da canlı çata yazın.'
   const call='Salam, Sayt.az-dan zəng edirəm. Danışmaq üçün vaxtınız var?'
   if(!['expiring','lapsed'].includes(deal.stage)){
     const body=message.replace(/^Salam[.!]?\s*/iu,'')
@@ -30,9 +30,9 @@ export function contactDrafts(deal,profile,message){
   const when=expiryAz(deal.expires)
   const lapsed=deal.stage==='lapsed'
   const detail=label+' müddəti '+when+' tarixində '+(lapsed?'bitib.':'bitir.')
-  const link='https://sayt.az/dashboard/'+(domain?'my-domains':'my-hostings')
-  const next=lapsed?'Yeniləmək istəyirsinizsə, bu məktuba cavab yazın. Mövcud imkanları yoxlayıb sizə məlumat verək.':
-    'Müddəti şəxsi kabinetinizdə uzada bilərsiniz:\n'+link+'\n\n'+help
+  const link='https://sayt.az/'+(domain?'domeni-yenile':'hostinqi-yenile')
+  const next=(lapsed?'Yeniləmək üçün şəxsi kabinetinizə keçin.':'Müddəti şəxsi kabinetinizdə uzada bilərsiniz.')+
+    '\n'+link+'\n\n'+help
   return {target,subject:label+' yenilənməsi · '+when,
     email:greeting+'\n\n'+detail+'\n\n'+next+sign,
     whatsapp:greeting+' '+detail+' Yeniləməyə kömək edək?',
