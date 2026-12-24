@@ -1,4 +1,6 @@
-import {campaignCalendar,offerDraft,planNames,reasons} from './growth.mjs'
+import {smsText} from './offer-messages.mjs'
+import {birthdays} from './birthdays.mjs'
+import {campaignCalendar,offerDraft,planNames,reasons,supportCampaign,winbackDraft} from './growth.mjs'
 
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const date=at=>new Date(at*1000).toLocaleString('en-GB',{timeZone:'Asia/Baku',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
@@ -14,15 +16,16 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
   let data,busy=false,view=auto?'previews':'plans',page=0
   const account=id=>names[id]||growth?.names?.[id]||'Account #'+id
   const byDeal=new Map(deals.map(deal=>[deal.id,deal]))
-  let growth=null,product='all'
-  let displayed=[],metric='all',medium='email'
+  let journey='renewal',growth=null,product='all'
+  let reportPlan='',displayed=[],metric='all',medium='email'
   const money=p=>(p.cents/100).toFixed(2)+' '+p.currency
   function results(){
-    const rows=(data.report||[]).filter(x=>(auto?!x.plan:!!x.plan)&&x.channel===medium)
+    const rows=(data.report||[]).filter(x=>(auto?!x.plan&&(x.journey||'renewal')===journey:!!x.plan&&(!reportPlan||String(x.plan)===reportPlan))&&x.channel===medium)
     const clicked=rows.filter(x=>x.clicks.length)
     const converted=rows.filter(x=>x.purchase)
+    const purchases=converted.flatMap(x=>x.purchases?.length?x.purchases:[x.purchase])
     const totals=new Map()
-    for(const {purchase:p} of converted)totals.set(p.currency,(totals.get(p.currency)||0)+p.cents)
+    for(const p of purchases)totals.set(p.currency,(totals.get(p.currency)||0)+p.cents)
     const revenue=[...totals].map(([currency,cents])=>money({currency,cents})).join(' + ')||'0'
     const list={
       all:['Attempts',rows],
@@ -30,15 +33,16 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       delivered:['Delivered',rows.filter(x=>x.state==='delivered')],
       unique:['Unique clickers',clicked,new Set(clicked.map(x=>x.account)).size],
       clicks:['Total clicks',clicked,clicked.reduce((n,x)=>n+x.clicks.length,0)],
-      renewed:['Renewals',converted],
-      revenue:['Renewal revenue',converted,revenue]
+      renewed:[!auto||journey==='birthday'?'Purchases':'Renewals',converted,purchases.length],
+      revenue:[!auto||journey==='birthday'?'Purchase revenue':'Renewal revenue',converted,revenue]
     }
     const other=rows.reduce((n,x)=>n+x.automated+x.anonymous+x.other,0)
+    const picker=auto?'':'<label>Campaign<select data-report-plan><option value="">All campaigns</option>'+data.plans.map(p=>'<option value="'+p.id+'" '+(reportPlan===String(p.id)?'selected':'')+'>'+h(p.definition.title)+'</option>').join('')+'</select></label>'
     const controls=Object.entries(list).map(([key,[label,items,count]])=>
       '<button data-cmd="metric" data-key="'+key+'" aria-pressed="'+(metric===key)+'">'+label+'<strong>'+h(count??items.length)+'</strong></button>').join('')
-    const html='<div class="resultHead"><strong>Last 30 days</strong><div>'+['email','sms'].map(k=>'<button data-cmd="medium" data-key="'+k+'" aria-pressed="'+(k===medium)+'">'+channel[k]+'</button>').join('')+'</div>'+
+    const html=picker+(auto?'<div class="journeyActions">'+['renewal','birthday'].map(k=>'<button data-cmd="journey" data-key="'+k+'" aria-pressed="'+(journey===k)+'">'+(k==='birthday'?'Birthdays':'Renewals')+'</button>').join('')+'</div>':'')+'<div class="resultHead"><strong>Last 30 days</strong><div>'+['email','sms'].map(k=>'<button data-cmd="medium" data-key="'+k+'" aria-pressed="'+(k===medium)+'">'+channel[k]+'</button>').join('')+'</div>'+
       '<div class="resultMetrics">'+controls+'</div><small>Clicks require a matching signed-in account. '+other+' unverified or automated visits excluded.</small>'+
-      '<small>Renewals count once, after the last verified click for the same service within 7 days. This shows association, not proof of impact.</small>'
+      '<small>Purchases count once after the last matching verified click within 7 days. This shows association, not proof of impact.</small>'
     return {html,rows:list[metric][1]}
   }
   root.className='journeys'
@@ -50,6 +54,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     return result
   }
   const icons={
+    gift:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C3 9 4 1 8 3c2 1 3 4 4 6 1-2 2-5 4-6 4-2 5 6-4 6',
     domain:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
     hosting:'M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1',
     mail:'M2 5h20v14H2zM2 5l10 8L22 5',
@@ -95,7 +100,9 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       seen.add(key)
       return true
     })
-    const calendar=campaignCalendar(data.now||Date.now()/1000)
+    const featured=['novruz','ramadan','newyear','blackfriday']
+    const rank=p=>featured.includes(p.occasion)?featured.indexOf(p.occasion):featured.length
+    const calendar=campaignCalendar(data.now||Date.now()/1000).sort((a,b)=>rank(a)-rank(b))
     const opportunities=(growth?.offers||[]).filter(x=>product==='all'||x.product===product)
     const groups=auto?{
       previews:['Unsent previews',previews],
@@ -123,19 +130,19 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         ${button('View template','rule',i)}
       </article>`).join('')
     const plansHtml=(view==='plans'?displayed:[]).map(({definition:p,status,id})=>{
-      const audience=[p.has&&types[p.has]+' customers',p.lacks&&'Without '+types[p.lacks],p.include?.length&&p.include.length+' selected'].filter(Boolean).join(' · ')||'All eligible accounts'
+      const audience=[p.segment==='winback'&&'Former customers · '+p.inactiveDays+' days inactive',p.has&&types[p.has]+' customers',p.lacks&&'Without '+types[p.lacks],p.include?.length&&p.include.length+' selected'].filter(Boolean).join(' · ')||'All eligible accounts'
       return `<article class="journeyPlan"><div class="ruleName"><i>${glyph(p.schedule==='once'?'mail':'repeat')}</i>
         <div><strong>${h(p.title)}</strong><small>${h(audience)}</small></div></div>
         <div>${h(p.channels.map(k=>channel[k]).join(' + '))}<small>${h(p.schedule)} · ${h(p.start.replace('T',' '))}</small></div>
         ${badge({draft:'Draft',paused:'Paused',scheduled:'Scheduled',cancelled:'Cancelled'}[status]||status,status)}
         ${button('View campaign','plan',id)}</article>`
     })
-    const entries=view==='calendar'?displayed.map((p,i)=>line(p.title,p.start?p.start.slice(0,10)+' · Annual':p.occasion==='birthday'?'Requires a verified birthday and opt-in':p.occasion==='anniversary'?'Choose a cohort date':'Choose a confirmed date',button('Use draft','occasion',i))).join(''):
+    const entries=view==='calendar'?displayed.map((p,i)=>line(p.title,p.start?p.start.slice(0,10)+' · Annual':p.occasion==='birthday'?'Daily at 10:00 Baku':p.occasion==='anniversary'?'Choose a cohort date':'Choose a confirmed date',p.occasion==='birthday'?button('Open automation','birthdays'):button('Use draft','occasion',i))).join(''):
       view==='opportunities'?displayed.map((x,i)=>line(account(x.account)+' · '+types[x.product],reasons[x.reason][0],button('Review','offer',i))).join(''):
       (view==='plans'?[]:displayed).map((x,i)=>`<button class="journeyEntry" data-cmd="${view==='queue'?'view':'entry'}" data-index="${view==='queue'?x.id:i}">
       <span><strong>${h(account(x.account))}</strong><small>${h([channel[x.channel],planFor(x)?.title||types[service(x)]].filter(Boolean).join(' · '))}</small></span>
       <time>${date(x.state==='shadow'?x.due:x.at||x.updated||x.due)}</time>
-      ${view==='results'?badge(x.purchase?money(x.purchase):x.clicks.length?x.clicks.length+' clicks':status(x)[0],x.state):view==='queue'?badge('Review'):badge(status(x)[0],x.state)}
+      ${view==='results'?badge(x.purchases?.length>1?x.purchases.length+' purchases':x.purchase?money(x.purchase):x.clicks.length?x.clicks.length+' clicks':status(x)[0],x.state):view==='queue'?badge('Review'):badge(status(x)[0],x.state)}
       ${glyph('arrow')}</button>`).join('')
     const descriptions={
       opportunities:['No matches','Try a different service or refresh the latest account evidence.'],
@@ -148,26 +155,34 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     }
     const starters=`<div class="journeyEmpty"><strong>Create your first campaign</strong><small>Start with a one-time announcement or repeat an offer on a schedule.</small>
       <div class="journeyGrid">${[['mail','One-time','Choose a date and audience'],['repeat','Recurring','Repeat weekly, monthly or yearly']].map(([key,name,desc],i)=>`<button data-cmd="create" data-index="${i}"><i>${glyph(key)}</i><span><strong>${name}</strong><small>${desc}</small></span>${glyph('arrow')}</button>`).join('')}</div></div>`
-    const note={opportunities:'One suggestion per account. Review the need before offering a service.',calendar:'Choose a starting draft. Confirm dates and offers before scheduling.',results:auto?'Renewal reminders sent by Satis':'Campaign results only',plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Review each message individually.',reviews:'These are review decisions, not delivery receipts.',
+    const note={opportunities:'One suggestion per account. Review the need before offering a service.',calendar:'Choose a starting draft. Confirm dates and offers before scheduling.',results:auto?'Satis messages':'Campaign results only',plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Approve or skip each proposed message.',reviews:'These are review decisions, not delivery receipts.',
       previews:'Preview only. No email or SMS was sent for these entries.',satis:'Provider results for Satis reminders. Accepted does not confirm delivery.',
       alert:'Earlier attempts imported from Alert. Accepted does not confirm delivery.'}[view]
     root.innerHTML=`<div class="journeyHead">
       <div><h2>${auto?'Automations':'Campaigns'}</h2><small>${auto?'Review reminders and follow-ups triggered by customer activity.':'Choose who to reach, what to say and when to follow up.'}</small></div>
       ${auto?(owner?button('Run preview','simulate'):''):button('+ New campaign','create')}</div>
-      ${auto?`<div class="journeyGrid">${rules}</div>
+      ${auto?`<div class="journeyGrid">${rules}
+        <article class="journeyRule birthdayRule">
+          <div class="ruleName"><i>${glyph('gift')}</i><div><strong>Birthdays</strong><small>Daily at 10:00 Baku</small></div></div>
+          <div class="journeyTrack"><span>Match</span><span>Draft</span><span>Apply policy</span></div>
+          <div class="journeyActions">${button('Review birthdays','birthdays')}${button('See example','birthdaySample')}</div>
+        </article></div>
       <details class="journeySteps"><summary>Follow-up rules</summary>
-        ${line('New registration','After 45 minutes · Prepare one requested reply for approval.')}
+        ${line('New registration','After 45 minutes · Suggest one relevant follow-up for approval.')}
         ${line('Unfinished checkout','After 30 minutes of inactivity · Prepare requested help. Pending payments stay on hold.')}
         ${line('After expiry','Day 2 · WhatsApp draft. Day 5 · Suggest a call for valuable customers who haven’t replied.')}
       </details>`:''}
       <div class="journeyTabs">${tabs}</div>
       <div role="status" class="journeyNote">${note}${['satis','alert'].includes(view)&&history.length>=100?' Showing matches from the latest 100 records.':''}</div>
+      ${view==='plans'?'<div class="journeyActions">'+button('Win back former customers','winback')+button('Maintenance','maintenance')+button('Modernization','modernization')+'</div>':''}
       ${view==='results'?result.html:''}
       ${view==='opportunities'&&growth?growthPanel():''}
       ${view==='plans'?(plansHtml.join('')||starters):(entries||empty(...descriptions[view]))}
       ${items.length>10?`<div class="journeyPager">${button('Previous','back')}<span>${page+1} / ${Math.ceil(items.length/10)}</span>${button('Next','next')}</div>`:''}
       <div class="journeyFoot">${auto?(data.alertCheck?'Alert history checked '+date(data.alertCheck.checked):'No Alert history check yet'):legacyCount?'<button data-tab="legacy">Earlier drafts</button>':'<span></span>'}<span>Baku time</span></div>
       <p role="alert"></p><dialog aria-label="Message details"></dialog>`
+    const picker=root.querySelector('[data-report-plan]')
+    if(picker)picker.onchange=()=>{reportPlan=picker.value;page=0;render()}
     if(items.length>10){
       root.querySelector('[data-cmd=back]').disabled=!page
       root.querySelector('[data-cmd=next]').disabled=(page+1)*10>=items.length
@@ -176,12 +191,15 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
   function growthPanel(){
     const {support,accounts,offers,permissions}=growth
     const target=support.paying>=100?1000:100
+    const remaining=Math.max(0,target-support.paying)
     const filters=Object.entries({all:'All',support:'Support',email:'Email',hosting:'Hosting'}).map(([k,name])=>
       '<button data-cmd="filterOffers" data-key="'+k+'" aria-pressed="'+(product===k)+'">'+name+' · '+offers.filter(o=>k==='all'||k===o.product).length+'</button>').join('')
     return '<div class="growthPanel"><div><strong>Technical support</strong><small>'+support.paying+' paying customers · Goal '+target+'</small>'+
-      '<progress value="'+support.paying+'" max="'+target+'"></progress></div>'+button('View plans','supportPlans')+'</div>'+
+      '<progress aria-label="Paying support customers" value="'+Math.min(target,support.paying)+'" max="'+target+'"></progress>'+
+      '<small>'+(remaining?remaining+' more to reach '+target.toLocaleString('en-US'):'Goal reached')+' · '+support.renewed+' renewed · '+support.cancelled30+' cancellations in 30 days</small></div>'+button('View plans','supportPlans')+'</div>'+
+      '<div class="journeyActions">'+button('Maintenance campaign','maintenance')+button('Modernization campaign','modernization')+'</div>'+
       '<div class="journeyActions">'+filters+'</div><small>'+accounts+' accounts checked · Suggestions only</small>'+
-      (permissions?'<small>Email audience · '+permissions.email+' · Verified SMS '+permissions.sms+' · Birthdays '+permissions.birthdays+'</small>':'')
+      (permissions?'<small>Email audience · '+permissions.email+' · Verified SMS '+permissions.sms+' · Birthdays today '+permissions.birthdays+'</small>':'')
   }
   function open(html,preview=false){
     const d=root.querySelector('dialog')
@@ -198,6 +216,8 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     const d=open('<form><div class="journeyRow"><h2>New campaign</h2>'+button('Close','close')+'</div>'+
       '<input type="hidden" name="occasion"><label>Name<input name="title" required maxlength="90"></label>'+
       '<h3>1 · Audience</h3>'+library('segment')+
+      '<label>Customer group<select name="segment">'+options({all:'All eligible customers',winback:'Former buyers without active services',active:'Active customers',repeat_support:'Repeated resolved support requests',new:'No previous purchase'})+'</select></label>'+
+      '<label data-inactive>Days since last purchase<input type="number" min="1" max="3650" name="inactiveDays" value="90"></label>'+
       '<div class="pair"><label>Has service<select name="has">'+services+'</select></label><label>Exclude service<select name="lacks">'+services+'</select></label></div>'+
       '<details><summary>Refine audience</summary>'+
       '<label>Minimum service age in days<input type="number" min="0" name="minimumAge" value="0"></label>'+
@@ -205,6 +225,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       '<label>Days between offers<input type="number" min="0" name="cooldown" value="30"></label>'+
       '<label>Only account IDs<input name="include" placeholder="Comma separated"></label><label>Exclude IDs<input name="exclude"></label></details>'+
       '<h3>2 · Message</h3>'+library('template')+
+      '<label>Link destination<select name="target">'+options({general:'Sayt.az homepage',...types})+'</select></label>'+
       '<div class="pair"><label><input type="checkbox" name="email" checked> Email</label><label><input type="checkbox" name="smsOn"> SMS</label></div>'+
       '<div data-email><label>Subject<input name="subject" maxlength="160"></label><label>Email body<textarea name="body" maxlength="1200"></textarea></label></div>'+
       '<div data-sms><label>SMS<textarea name="sms" maxlength="1000"></textarea></label><small></small></div>'+
@@ -214,11 +235,12 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     const form=d.querySelector('form'),f=form.elements
     form.onsubmit=e=>e.preventDefault()
     const refresh=()=>{
+      d.querySelector('[data-inactive]').hidden=f.segment.value!=='winback'
       d.querySelector('[data-email]').hidden=!f.email.checked
       d.querySelector('[data-sms]').hidden=!f.smsOn.checked
-      d.querySelector('[data-sms] small').textContent=f.sms.value.length+' characters'
+      d.querySelector('[data-sms] small').textContent=smsText(f.sms.value).length+' characters'
       d.querySelector('[role=status]').textContent=''
-      d.querySelector('[data-message]').innerHTML=campaignText({channels:[...(f.email.checked?['email']:[]),...(f.smsOn.checked?['sms']:[])],subject:f.subject.value,body:f.body.value,sms:f.sms.value})
+      d.querySelector('[data-message]').innerHTML=campaignText({channels:[...(f.email.checked?['email']:[]),...(f.smsOn.checked?['sms']:[])],subject:f.subject.value,body:f.body.value,sms:smsText(f.sms.value)})
     }
     const fill=obj=>{
       for(const [k,v] of Object.entries(obj))if(f.namedItem(k))f.namedItem(k).value=v
@@ -229,12 +251,15 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     form.oninput=refresh
     form.onchange=e=>{if(e.target.dataset.lib&&e.target.value)fill(data.library.find(x=>x.id===Number(e.target.value)).definition)}
   }
+  const birthdayAction=birthdays({root,api,open,line,button,badge,empty,channel,date,types,h})
   root.onclick=async e=>{
     const b=e.target.closest('[data-cmd]')
     if(!b||busy)return
     const action=b.dataset.cmd,id=Number(b.dataset.index),p=data.plans.find(x=>x.id===id)
     const d=root.querySelector('dialog')
     if(action==='close')return d.close()
+    if(action.startsWith('birthday'))return birthdayAction(action,id,b,d)
+    if(action==='journey'){journey=b.dataset.key;page=0;return render()}
     if(action==='metric'){metric=b.dataset.key;page=0;return render()}
     if(action==='medium'){medium=b.dataset.key;page=0;return render()}
     if(action==='show'){
@@ -247,11 +272,13 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       view=b.dataset.view;page=0;return render()
     }
     if(action==='filterOffers'){product=b.dataset.key;page=0;return render()}
+    if(action==='winback')return compose(winbackDraft())
     if(action==='occasion')return compose(displayed[id])
     if(action==='prepareOffer')return compose(offerDraft(displayed[id]))
     if(action==='next'||action==='back'){page+=action==='next'?1:-1;return render()}
     if(action==='create'||action==='copy')return compose(p?.definition||{schedule:id?'weekly':'once'})
     const title=text=>line(text,'',button('Close','close'))
+    if(['maintenance','modernization'].includes(action))return compose(supportCampaign(action))
     if(action==='supportPlans'){
       const s=growth.support
       return open(title('Technical support')+line(s.paying+' paying customers',s.renewed+' have renewed · '+s.cancelled30+' cancellations in 30 days')+
@@ -263,13 +290,14 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       return open(title(account(x.account))+line(types[x.product],reasons[x.reason][0])+
         line('Active services',x.active.map(k=>types[k]).join(' · '))+
         '<div class="messageSample"><small>Question to start with</small>'+h(reasons[x.reason][1])+'</div>'+
-        '<p>The customer may already use another provider. Check audience permissions before outreach.</p>'+
+        '<p>The campaign checks contact preferences before sending.</p>'+
         button('Create draft','prepareOffer',id))
     }
     if(action==='plan'){
       const def=p.definition
       return open(title(def.title)+line('Schedule',p.status+' · '+def.schedule+' · '+def.start.replace('T',' ')+' Baku')+
-        campaignText(def)+(def.discount?line('Proposed discount',def.discount+'% · Not applied'):'')+'<div class="journeyActions">'+button('Copy','copy',id)+(data.owner&&p.status!=='cancelled'?
+        line('Audience',[def.segment==='winback'&&'Former buyers · '+def.inactiveDays+' days inactive',def.has&&types[def.has],def.minimumAge&&def.minimumAge+' days or more',def.lacks&&'Without '+types[def.lacks]].filter(Boolean).join(' · ')||'Eligible customers')+
+        line('Link destination',types[def.target]||'Sayt.az homepage')+campaignText(def)+(def.discount?line('Proposed discount',def.discount+'% · Not applied'):'')+'<div class="journeyActions">'+button('Copy','copy',id)+(data.owner&&p.status!=='cancelled'?
         button(p.status==='scheduled'?'Pause':p.status==='paused'?'Resume':'Schedule',p.status==='scheduled'?'paused':'scheduled',id)+button('Cancel','cancelled',id):'')+'</div>')
     }
     if(action==='rule'){
@@ -293,11 +321,11 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       const [label,description]=status(x)
       if(view==='results'){
         const popup=open(title(account(x.account))+badge(label,x.state)+'<p>'+description+'</p>'+
-          line(channel[x.channel]+' · '+types[x.product],'Attempted '+date(x.at)+' Baku')+
+          line(channel[x.channel]+' · '+(x.plan?planFor(x)?.title:x.journey==='birthday'?'Birthday':types[x.product]),'Attempted '+date(x.at)+' Baku')+
           (x.confirmed?line('Provider update',date(x.confirmed)):'')+
           line('Verified clicks · '+x.clicks.length,x.clicks.map(date).join(' · '))+
           line('Excluded visits',x.anonymous+' unsigned · '+x.automated+' automated · '+x.other+' different account')+
-          (x.purchase?line('Renewed · '+money(x.purchase),date(x.purchase.paid)):'')+
+          (x.purchases?.length?x.purchases:x.purchase?[x.purchase]:[]).map(p=>line((x.plan||x.journey==='birthday'?'Purchased · ':'Renewed · ')+money(p),date(p.paid))).join('')+
           '<div data-copy>Loading message…</div>')
         const slot=popup.querySelector('[data-copy]')
         try{
@@ -374,8 +402,34 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         line(channel[x.channel],'Satis · '+date(x.at||x.updated||x.due)+' Baku')+
         (def?campaignText({...def,channels:[x.channel]}):'<p>See Results for saved reminder messages.</p>'))
     }
+    if(action==='campaignDecision'){
+      const popup=b.closest('dialog')
+      busy=true;b.disabled=true
+      try{
+        const result=await api({action,id,stamp:popup.dataset.stamp})
+        popup.close()
+        data=await api()
+        render()
+        root.querySelector('.journeyNote').textContent=status({state:result.status}).join(' · ')
+      }catch(err){popup.querySelector('[role=alert]').textContent=err.message}
+      finally{busy=false}
+      return
+    }
     if(action==='view'){
       const x=data.pending.find(x=>x.id===id),def=data.plans.find(y=>y.id===x.plan)?.definition
+      if(def&&data.owner){
+        const popup=open(title(account(x.account))+'<div data-draft>Checking eligibility…</div>')
+        const area=popup.querySelector('[data-draft]')
+        try{
+          const review=await api({action:'campaignReview',id})
+          if(!area.isConnected||!popup.open)return
+          popup.dataset.stamp=review.stamp
+          area.innerHTML=line(channel[x.channel],review.recipient)+reminder({...review.copy,url:review.destination},x.channel)+
+            '<p>'+(review.live?'Approval sends this message immediately.':'Preview only. No message will be sent.')+'</p>'+
+            button(review.live?'Approve and send':'Test approval','campaignDecision',id)+button('Skip','skip',id)
+        }catch(err){area.textContent=err.message;area.insertAdjacentHTML('beforeend',button('Skip','skip',id))}
+        return
+      }
       return open(line(names[x.account]||'Account #'+x.account,channel[x.channel],button('Close','close'))+
         '<p>'+h(def?(x.channel==='email'?def.subject+'\n\n'+def.body:def.sms):'Review this follow-up in Sales.')+'</p>'+
         (data.owner?(def?button('Preview approval','approve',id):'')+button('Skip','skip',id):''))
@@ -389,7 +443,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       delete plan.email
       delete plan.smsOn
       plan.channels=[...(f.email.checked?['email']:[]),...(f.smsOn.checked?['sms']:[])]
-      for(const k of ['minimumAge','purchaseDays','cooldown','discount'])plan[k]=Number(plan[k])
+      for(const k of ['minimumAge','purchaseDays','inactiveDays','cooldown','discount'])plan[k]=Number(plan[k])
       for(const k of ['include','exclude'])plan[k]=ids(plan[k])
       payload.plan=plan
     }

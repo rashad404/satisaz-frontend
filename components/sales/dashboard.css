@@ -66,6 +66,20 @@
 }
 @keyframes renewalPulse{to{opacity:.45}}
 .salesdesk .journeys {
+  & .birthdayPart{margin-top:20px}
+  & .birthdayPart .birthdayChoice{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:600;font-size:16px}
+  & .birthdayChoice input{width:18px;height:18px}
+  & .birthdayPart .birthdayLetter{margin:8px 0}
+  & .birthdayDecision{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:14px 0}
+  & .birthdayDecision [data-cmd=birthdayApprove]{background:var(--accent);color:var(--paper)}
+  & .birthdayRule .journeyActions{margin:0;gap:6px}
+  & .birthdayRule .journeyActions button:last-child{border-color:transparent;background:transparent}
+  & .birthdayLetter{margin:18px 0;padding:clamp(16px,4vw,28px);border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 9%,var(--paper)),var(--paper) 52%);line-height:1.6}
+  & .birthdayLetter>strong{color:var(--accent);font-size:19px}
+  & .birthdayLetter h2{font-size:clamp(18px,4vw,22px);line-height:1.3;margin-top:24px;text-wrap:balance}
+  & .birthdayLetter p{white-space:pre-wrap}
+  & .birthdayGift,& [data-cmd=birthdayTest]{display:inline-block;background:var(--accent);color:var(--paper);padding:11px 16px;border-radius:10px;font-weight:600}
+  & .composer [aria-label=Greeting]{min-height:125px;font-size:16px}
   & .messageSample .previewCta:disabled{opacity:1;background:#046e61;color:white;margin:15px 0 6px;border:0;cursor:default;font-weight:600}
   & .messageSample>strong{display:block;font-size:18px;margin-bottom:12px}
   & .messageSample>small{display:block;margin:6px 0}
