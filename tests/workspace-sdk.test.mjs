@@ -64,3 +64,30 @@ test('the signed site adapter ignores injected ownership and sends only server a
  await assert.rejects(relay('valid',{...data,action:'answer'}))
  await assert.rejects(relay('valid',{...data,action:'guide'}))
 })
+
+test('agent checkout actions do not grant authorization for orders or account writes',async()=>{
+ const {saytActions}=await import('../../../sayt/site-frontend/src/app/aysel/visiblePanel.mjs')
+ let edited=0
+ const site=saytActions({list:[],account:()=>{edited++},prepare:()=>{edited++;return true},
+   cart:{assist:()=>{edited++;return true}},configure:()=>{edited++;return true}})
+ const panel={component:'cart',checkout:{ready:false}}
+ for(const type of ['register','pay','checkout','charge','deleteAccount','changePassword','submit','confirm','prepare'])
+   assert.equal(await site.apply({type},panel),false)
+ assert.equal(edited,0)
+ assert.equal(await site.apply({type:'account',target:'domains'},panel),true)
+ assert.equal(await site.apply({type:'cartPeriod',target:'1',other:'month'},panel),true)
+ assert.equal(await site.apply({type:'prepare'},{checkout:{ready:true}}),true)
+ assert.equal(edited,3)
+})
+
+test('an assisted order only invokes the matching signed checkout',async()=>{
+ const {saytActions}=await import('../../../sayt/site-frontend/src/app/aysel/visiblePanel.mjs')
+ let submitted=0
+ const site=saytActions({confirmOrder:()=>{submitted++}})
+ const command={type:'confirmOrder',target:'current'}
+ for(const view of [{signed:true},{signed:false,order:{reference:'current'}},{signed:true,order:{reference:'old'}}])
+   assert.equal(await site.apply(command,view),false)
+ assert.equal(submitted,0)
+ assert.equal(await site.apply(command,{signed:true,order:{reference:'current'}}),true)
+ assert.equal(submitted,1)
+})

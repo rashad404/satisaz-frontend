@@ -68,7 +68,7 @@ export function SaytInbox(){
   const rows=conversations.filter(c=>{
     const source=c.metadata?.channel
     return (source==='email'||source==='aysel')&&(channel==='desk'||(channel==='desk_email'?source==='email':source==='aysel'))&&(!pending||needsReply(c))
-  }).sort((a,b)=>Number(!!b.overdue)-Number(!!a.overdue)||Number(!!b.pending_questions)-Number(!!a.pending_questions)||(activityTime(b)??0)-(activityTime(a)??0)||b.id-a.id)
+  }).sort((a,b)=>(activityTime(b)??0)-(activityTime(a)??0)||b.id-a.id)
   const labels={desk:t('Hamısı','All','Все'),desk_email:t('E-poçt','Email','Почта'),desk_web:'Aysel'}
   const waiting=t('Cavab gözləyir','Needs reply','Ждут ответа')
   const mute=isMuted?t('Səsi aç','Unmute','Включить звук'):t('Səsi söndür','Mute','Выключить звук')

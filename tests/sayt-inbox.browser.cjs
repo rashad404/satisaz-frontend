@@ -19,7 +19,7 @@ const rows=[
  thread(1,'Leyla Əliyeva','support','Hosting renewal','Can I renew for another year?',true),
  thread(2,'Murad Abbasov',null,'','The Starter plan includes five mailboxes.'),
  thread(3,'Aysu Quliyeva','sales','Business email for our team','We need ten mailboxes.',true),
- thread(4,'Elvin Vəliyev','support','Domain transfer','We received your documents.')
+ {...thread(4,'Elvin Vəliyev','support','Domain transfer','We received your documents.'),pending_questions:1,overdue:true}
 ]
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
@@ -74,6 +74,8 @@ const rows=[
   const btn=name=>p.getByRole('button',{name,exact:true})
   const person=name=>p.getByRole('button',{name:new RegExp(name)})
   await person('Leyla').waitFor()
+  const order=await p.getByRole('button',{name:/Leyla|Murad|Aysu|Elvin/}).allTextContents()
+  assert.ok(order.findIndex(row=>row.includes('Leyla'))<order.findIndex(row=>row.includes('Elvin')))
   assert.match(await person('Fresh chat').locator('time').getAttribute('title'),/22:13 Baku/)
   assert.equal(await person('No date').locator('time').count(),0)
   if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-list-'+width+'.png'})

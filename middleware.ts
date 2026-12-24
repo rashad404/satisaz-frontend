@@ -4,6 +4,15 @@ import { i18n } from './i18n-config';
 
 const LOCALE_COOKIE = 'NEXT_LOCALE';
 
+// In development Next builds request.url from its listen address (localhost). Redirect the browser
+// back to the address it used, such as the Tailscale IP. Production keeps request.url.
+function browserUrl(path: string, request: NextRequest): URL {
+  const url = new URL(path, request.url);
+  const host = request.headers.get('host');
+  if (process.env.NODE_ENV === 'development' && host) url.host = host;
+  return url;
+}
+
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
@@ -26,10 +35,16 @@ export function middleware(request: NextRequest) {
   // Check if pathname starts with /az (which we want to redirect)
   const hasAzPrefix = pathname.startsWith('/az/') || pathname === '/az';
 
+  // The loopback dev server can run middleware again on its own /az rewrite.
+  if (hasAzPrefix && process.env.NODE_ENV === 'development' &&
+      ['localhost', '127.0.0.1'].includes(request.nextUrl.hostname)) {
+    return NextResponse.next();
+  }
+
   // If URL has /az prefix, redirect to URL without it
   if (hasAzPrefix) {
     const newPathname = pathname.replace(/^\/az(\/|$)/, '/');
-    const url = new URL(newPathname || '/', request.url);
+    const url = browserUrl(newPathname || '/', request);
     url.search = request.nextUrl.search;
     return NextResponse.redirect(url);
   }
@@ -41,7 +56,7 @@ export function middleware(request: NextRequest) {
   if (!hasNonDefaultLocale && savedLocale && savedLocale !== 'az' && i18n.locales.includes(savedLocale as any)) {
     // Redirect to their preferred locale
     const newPathname = `/${savedLocale}${pathname === '/' ? '' : pathname}`;
-    const url = new URL(newPathname, request.url);
+    const url = browserUrl(newPathname, request);
     url.search = request.nextUrl.search;
     return NextResponse.redirect(url);
   }

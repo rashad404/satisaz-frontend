@@ -8,7 +8,7 @@
 .header button,.tools button,.controls button,.tools input,.controls select,.tools select{padding:7px 10px;border-radius:10px;background:var(--surface);color:inherit;border:1px solid var(--edge);min-width:0;font-size:13px}
 .header button:last-child,.tools button[data-picked=true]{background:var(--soft);color:var(--accent);font-weight:600}
 .desk button:disabled{opacity:.5}
-.columns{display:grid;flex:1;min-height:0;grid-template-columns:minmax(270px,36%) minmax(0,1fr)}
+.columns{display:grid;flex:1;min-height:0;grid-template-columns:minmax(270px,32%) minmax(0,1fr)}
 .chat,.work{display:flex;flex-direction:column;min-width:0;min-height:0}
 .chat{border-right:1px solid var(--edge)}
 .log{flex:1;overflow:auto;padding:14px 16px;overflow-wrap:anywhere}

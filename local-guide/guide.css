@@ -1,0 +1,55 @@
+:host{all:initial;position:fixed;z-index:2147483000;right:22px;bottom:22px;font:16px/1.48 "Sayt Plex",system-ui,sans-serif;color-scheme:light;--fg:#142b22;--muted:#50665d;--green:#096443;--bg:white;--soft:#f2f6f4;--line:#d8e5df;color:var(--fg)}
+*{box-sizing:border-box}
+button,select,textarea{appearance:none;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button{display:flex;justify-content:center;align-items:center;min-height:40px;gap:6px;border-radius:16px}
+button:hover{background:var(--soft)}
+:focus-visible{outline:3px solid #e5a718;outline-offset:2px}
+svg{flex-shrink:0;display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.avatar{position:relative;display:block;flex-shrink:0;width:44px;height:44px}
+.avatar:after{content:"";position:absolute;right:0;bottom:0;width:10px;height:10px;background:#42d592;border:2px solid var(--bg);border-radius:50%}
+.portrait{width:100%;height:100%}
+.launcher{display:grid;justify-items:end;gap:10px;max-width:calc(100vw - 30px)}
+.launch,.bubble,.panel{box-shadow:0 14px 55px #092d2226,0 3px 12px #0002;background:var(--bg);border:1px solid var(--line)}
+.launch,.launch:hover{border-radius:36px;gap:10px;background:#0c3929;color:white;padding:6px 19px 6px 6px;border-color:#54b883}
+.launch .avatar:after{border-color:#0c3929}
+.bubble{display:flex;align-items:center;border-radius:20px 20px 4px 20px;padding:5px;width:min(315px,88vw)}
+.bubble button{text-align:left;padding:6px 10px}
+.panel{width:min(352px,calc(100vw - 32px));height:min(515px,calc(100dvh - 55px));display:flex;flex-direction:column;border-radius:24px;overflow:hidden}
+header{display:flex;align-items:center;padding:14px 12px 14px 16px;gap:9px;border-bottom:1px solid var(--line)}
+.id{flex:1;min-width:0}.id b{font-size:18px}
+small{display:block;color:var(--muted);font-size:14px;line-height:1.2}
+header select{appearance:auto;padding:6px 1px;border-radius:8px;font-size:14px}
+header button{width:34px;min-width:32px}
+.log{padding:20px 16px;display:flex;flex-direction:column;gap:14px;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.turn{max-width:94%;white-space:pre-wrap;overflow-wrap:anywhere;padding:11px 14px;background:var(--soft);border-radius:18px 18px 18px 4px;align-self:flex-start}
+.me{background:#115439;color:#fff;align-self:flex-end;border-radius:18px 18px 4px 18px}
+.guide button{margin:0 auto;color:var(--muted);font-size:14px;padding:0 8px;min-height:32px}
+.guide svg{width:15px}
+form{display:flex;align-items:flex-end;border:1px solid var(--line);border-radius:22px;padding:7px 7px 7px 15px;margin:9px 12px 13px;background:var(--bg);box-shadow:0 3px 10px #0c35200a}
+form:focus-within{outline:2px solid #229763;outline-offset:1px}
+textarea{flex:1;resize:none;display:block;outline:0!important;min-width:0;cursor:text;height:40px;max-height:100px;padding:8px 3px;line-height:24px}
+textarea::placeholder,.dots{color:var(--muted)}
+.send,.send:hover{width:40px;flex-shrink:0;border-radius:50%;background:#115439;color:white}
+.send:disabled{opacity:.45}
+.peek{display:none}
+:host(.night){color-scheme:dark;--fg:#f6fbf9;--bg:#12271f;--soft:#223d32;--green:#87e7b7;--muted:#c5d8ce;--line:#365848}
+@media(prefers-reduced-motion:no-preference){
+ .eyes{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+ @keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+ .turn:last-child{animation:arrive .18s ease-out}
+ @keyframes arrive{from{opacity:.5;transform:translateY(5px)}}
+}
+@media(max-width:900px){
+ :host{right:10px;bottom:max(10px,env(safe-area-inset-bottom))}
+ .panel{width:min(390px,calc(100vw - 20px));max-height:calc(100dvh - 104px)}
+ .compact{height:auto}
+ .compact .log,.compact header{display:none}
+ .compact .peek{display:flex;text-align:left;gap:9px;justify-content:flex-start;padding:10px 14px 4px;line-height:1.32}
+ .peek span:nth-child(2){display:-webkit-box;overflow:hidden;-webkit-line-clamp:3;-webkit-box-orient:vertical;flex:1}
+ .compact .avatar{width:35px;height:35px}
+ .compact form{margin:4px 9px 9px}
+ .compact .guide button{min-height:27px}
+ .launch b{display:none}.launch{padding:6px}
+}
+@media(max-height:500px){.panel{height:calc(100dvh - 45px)}header{padding:5px 10px}.avatar{width:32px;height:32px}}

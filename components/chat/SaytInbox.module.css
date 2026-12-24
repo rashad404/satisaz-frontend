@@ -65,3 +65,9 @@
   .mailStart h2 {font-size:15px}
   .inbox[data-open=true] .list,.inbox[data-open=false] .detail {display:none}
 }
+
+@media(min-width:768px){
+ .inbox[data-open=true] .list{width:clamp(274px,20vw,325px)}
+ .inbox[data-open=true] .head{padding-inline:12px}
+ .inbox[data-open=true] .filters{flex-wrap:wrap}
+}

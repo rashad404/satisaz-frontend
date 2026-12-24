@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sayt.az · Satis sales desk</title>
+  <link rel="stylesheet" href="/desk.css">
+</head>
+<body>
+<header><strong>Satis<span>.az</span></strong><b>Sayt.az</b><span>Local preview</span></header>
+<main>
+  <div class="top"><div><small>SALES &amp; SUPPORT</small><h1>Visitor desk</h1></div>
+    <a href="http://127.0.0.1:3001/" target="_blank" rel="noopener">Open Sayt.az ↗</a>
+  </div>
+  <p>Synthetic sessions only. Tasks stay here until the preview stops. No calls, orders or messages leave this Mac.</p>
+  <section id="metrics" aria-label="Session activity"></section>
+  <p id="error" role="alert"></p>
+  <div class="bar"><h2>Work queue</h2><select aria-label="Filter tasks"><option value="active">Needs action</option><option value="all">All tasks</option><option value="help">Support</option><option value="followup">Follow-up</option><option value="renewal">Renewal review</option></select></div>
+  <div id="tasks"></div>
+  <div class="bar"><h2>Visitor journeys</h2><button id="refresh">Refresh</button></div>
+  <div id="journeys"></div>
+</main>
+<script src="/desk-ui.mjs" type="module"></script>
+</body></html>

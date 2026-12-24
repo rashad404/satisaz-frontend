@@ -1,17 +1,18 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {connectFrame} from '../../public/sdk/v1.mjs'
+import {developmentSaytOrigin} from './localOrigins.mjs'
 import GuideCopilot from './GuideCopilot'
 import {apiClient} from '@/lib/api/client'
 import s from './WebThread.module.css'
 type Basket={visible:boolean;phase:string;unit:string;total:number|null;discount:number;issues:string[];lines:{service:string;plan:string;period:number;cents:number|null;needsDns:boolean}[]}
 type Checkout={ready:boolean;type?:string;period:number;total?:number;currency?:string;needsFunds?:boolean;needsProfile?:boolean;eligibility?:string}
-type Entry={revision:number;at:number;panel:{component:string;step:string;cycle:string;targets:string[];plan?:string;years:number;prices:number[];checkout?:Checkout;cart?:Basket;signed?:boolean}}
+type Entry={revision:number;at:number;panel:{component:string;step:string;cycle:string;targets:string[];plan?:string;years:number;prices:number[];checkout?:Checkout;cart?:Basket;order?:{reference:string;currency:string;total:number;service:string};signed?:boolean}}
 export type Site={name:string;assistant:string;url:string;components:Record<string,string>;targets:Record<string,string>;actions:Record<string,string>}
-export type Workspace={site?:Site;connection:string;delivery?:string;history:Entry[]}
+export type Workspace={canOrder?:boolean;site?:Site;connection:string;delivery?:string;history:Entry[]}
 export type Command={type:string;target?:string;other?:string;text?:string;selection?:Record<string,unknown>}
 type Props={path:string;workspace?:Workspace;control:boolean;busy:boolean;guide:(cmd:Command,revision:number)=>void;t:(az:string,en:string,ru:string)=>string}
-const saytOrigin=process.env.NODE_ENV==='development'?'http://127.0.0.1:3001':'https://sayt.az'
+const saytOrigin=process.env.NODE_ENV==='development'?developmentSaytOrigin:'https://sayt.az'
 
 export default function CustomerPanel({path,workspace,control,busy,guide,t}:Props){
  const site=workspace?.site
@@ -22,7 +23,7 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
  const [selected,pick]=useState('')
  const [other,pair]=useState('')
  const [text,write]=useState('')
- const [domain,fill]=useState('')
+ const [pointing,point]=useState(false)
  const [connected,ready]=useState(false)
  const [delayed,delay]=useState(false)
  const entries=workspace?.history||[]
@@ -36,14 +37,14 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
  const [line,selectLine]=useState(1)
  const activeLine=basket?.lines[line-1]
  useEffect(()=>{
-   if(site||!panel?.signed||panel.component!=='account'||revision){account(null);return}
+   if(site||!panel?.signed||!(panel.component==='account'||panel.checkout)||revision){account(null);return}
    let active=true
    const refresh=()=>apiClient.post(path,{action:'account'}).then(({data})=>{if(active)account(data)}).catch(()=>{if(active)account(null)})
    refresh()
    const timer=setInterval(()=>{if(!document.hidden)refresh()},30000)
    return ()=>{active=false;clearInterval(timer)}
  },[path,revision,panel?.signed,panel?.component,panel?.step])
- const plans=panel?.targets.filter(k=>k.startsWith(panel.component+':'))||[]
+ const plans=panel?.step==='plans'&&panel.targets.filter(k=>k.startsWith(panel.component+':'))||[]
  const targets=panel?.targets||[]
  const target=targets.includes(selected)?selected:plans[0]||targets[0]
  const allowed=connected&&control&&!revision&&workspace?.connection==='live'&&!busy&&workspace.delivery!=='pending'
@@ -53,13 +54,21 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
    const timer=setTimeout(()=>delay(true),10000)
    return ()=>clearTimeout(timer)
  },[!!entry,connected])
- const latest=useRef({entry,target,other,allowed,guide})
- latest.current={entry,target,other,allowed,guide}
+ const editing=control&&!revision&&workspace?.connection==='live'
+ const balance=profile?.balance!=null&&profile.currency===checkout?.currency?Math.round(Number(profile.balance)*100):null
+ const latest=useRef({entry,target,other,allowed,guide,site})
+ latest.current={entry,target,other,allowed,guide,site}
  const bridge=useRef<ReturnType<typeof connectFrame>|null>(null)
  useEffect(()=>{
    if(!frame.current?.contentWindow)return
    const link=connectFrame(frame.current.contentWindow,origin,(type:string,value:any)=>{
-     if(type==='guide'&&latest.current.allowed&&value?.revision===latest.current.entry?.revision&&value.command?.type==='calculate'){
+     if(type==='guide'&&latest.current.allowed&&!latest.current.site&&value?.revision===latest.current.entry?.revision&&value.command?.type==='confirmOrder'){
+       const order=latest.current.entry?.panel.order
+       if(order&&value.command.target===order.reference&&window.confirm(t('Sifarişi müştərinin adından təsdiqləyirsiniz?', 'Confirm this order on behalf of the customer?', 'Подтвердить заказ от имени клиента?')+'\n'+order.service+' · '+order.total.toFixed(2)+' '+order.currency))
+         latest.current.guide({type:'confirmOrder',target:order.reference},value.revision)
+       return
+     }
+     if(type==='guide'&&latest.current.allowed&&value?.revision===latest.current.entry?.revision&&!latest.current.site&&['draftNs','calculate','open','account','extension','editDomain','searchDomain','emailPlan','cycle','select','years','hostCycle','hostPanel','checkoutCycle','prepare','funding','configure','resume','directory','cartPeriod','cartClose','cartRemove'].includes(value?.command?.type)){
        latest.current.guide(value.command,value.revision)
      }
      if(type==='ready'){
@@ -73,16 +82,17 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
      }
      if(type==='target'&&value?.revision===latest.current.entry?.revision&&
        latest.current.entry.panel.targets.includes(value.value)){
-       pick(value.value);pair('')
+       pick(value.value);pair('');point(false)
      }
    })
    bridge.current=link
    return ()=>{link.close();bridge.current=null;ready(false)}
  },[!!entry,origin])
  useEffect(()=>{
-   if(connected&&entry)bridge.current?.send('state',{...entry,target,other,control:allowed})
- },[connected,entry?.revision,target,other,allowed])
- useEffect(()=>{pick('');pair('');write('');fill('')},[entry?.revision])
+   if(connected&&entry)bridge.current?.send('state',{...entry,target:selected,other,control:allowed,editing,pointing,
+     ...(site?{}:{balance,delivery:workspace?.delivery,canOrder:workspace?.canOrder===true})})
+ },[connected,entry?.revision,selected,other,allowed,editing,pointing,balance,workspace?.delivery,workspace?.canOrder])
+ useEffect(()=>{pick('');pair('');write('');point(false)},[entry?.revision])
  const sections=['overview','domains','hosting','email','subscriptions','renewals','balance','profile','settings','notifications','vps','servers','reseller']
  const serviceKey=({domains:'domain',subscriptions:'support'} as Record<string,string>)[panel?.step||'']||panel?.step
  const services=profile?.services?.[serviceKey||'']?.items
@@ -133,6 +143,7 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
       <button onClick={()=>run({type:'cartClose'})}>{t('Səbəti bağla','Close cart','Закрыть корзину')}</button>
     </>}
     <hr/>
+    {!site&&!!targets.length&&<button type="button" data-picked={pointing} aria-pressed={pointing} onClick={()=>point(!pointing)}>{pointing?t('Elementə klikləyin','Click a control','Нажмите на элемент'):t('Element seç','Pick target','Выбрать элемент')}</button>}
     {!!targets.length&&<select aria-label={t('Element','Target','Элемент')} value={target} onChange={e=>{pick(e.target.value);pair('')}}>
      {targets.map(k=><option key={k} value={k}>{site?.targets[k]||names[k]||k.replace(/([A-Z])/g,' $1')}</option>)}
     </select>}
@@ -164,8 +175,6 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
       {['hostConfig','checkout'].includes(panel.step)&&<button onClick={()=>run({type:panel.step==='hostConfig'?'hostCycle':'checkoutCycle',target:checkout.period===12?'month':'year'})}>{checkout.period===12?t('Aylıq','Monthly','На месяц'):t('İllik','Yearly','На год')}</button>}
       {checkout.ready&&<button onClick={()=>run({type:'prepare'})}>{t('Səbətə əlavə et','Add to cart','В корзину')}</button>}
     </>}
-    {!site&&['domain','hostConfig','checkout'].includes(panel.step)&&<><hr/><input placeholder="example.az" value={domain} maxLength={253} onChange={e=>fill(e.target.value)}/>
-    <button disabled={!domain.trim()} onClick={()=>run({type:'prefill',target:domain.trim()})}>{t('Domeni yaz','Prefill domain','Ввести домен')}</button></>}
   </fieldset>}
  </section>
 }
