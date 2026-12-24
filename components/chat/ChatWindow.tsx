@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { Bot, User, MessageSquare, CheckCheck, Check } from 'lucide-react';
 import { cn, formatShortDate, formatDate } from '@/lib/utils';
 import type { ChatMessage, SenderType, Visitor } from '@/lib/types/chat';
+import {WebThread} from './WebThread'
 import { MessageInput } from './MessageInput';
 import { ConversationHeader } from './ConversationHeader';
 import { TypingIndicator } from './TypingIndicator';
@@ -74,6 +75,9 @@ export function ChatWindow({ onBack }: ChatWindowProps) {
     );
   }
 
+  if(activeConversation.metadata?.channel==='aysel')return <WebThread key={activeConversation.id}
+    tenant={routeTenantId || activeConversation.tenant_id} id={activeConversation.id} onBack={onBack}
+    visitor={activeConversation.visitor?.name || 'Sayt.az'}/>
   return (
     <div className="flex h-full bg-white dark:bg-gray-900">
       {/* Main Chat Area - hidden on mobile when notes are open */}

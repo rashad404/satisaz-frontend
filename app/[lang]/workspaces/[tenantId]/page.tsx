@@ -41,10 +41,10 @@ export default function WorkspaceDashboard() {
 
   const saytWorkspace = String(tenantId) === (process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV === 'development' ? '5' : ''));
   if (saytWorkspace) {
-    const labels = lang === 'az' ? ['E-poçt', 'Satış', 'Ayseli aç'] :
-      lang === 'ru' ? ['Почта', 'Продажи', 'Открыть Айсель'] : ['Email inbox', 'Sales', 'Open Aysel'];
+    const labels = lang === 'az' ? ['Gələnlər', 'Satış', 'Ayseli aç'] :
+      lang === 'ru' ? ['Входящие', 'Продажи', 'Открыть Айсель'] : ['Inbox', 'Sales', 'Open Aysel'];
     const base = `/${lang}/workspaces/${tenantId}`;
-    const mail = conversations.filter(c => c.metadata?.channel === 'email').slice(0, 5);
+    const mail = conversations.filter(c => ['email','aysel'].includes(String(c.metadata?.channel))).slice(0, 5);
     return <main className="mx-auto w-full max-w-4xl overflow-y-auto p-5 md:p-9">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">{tenant?.name || 'Sayt.az'}</h1>
@@ -58,7 +58,7 @@ export default function WorkspaceDashboard() {
       </div>
       {mail.length>0 && <section className="mt-8"><h2 className="mb-3 font-semibold">{t('recentConversations')}</h2>
         {mail.map(c=><Link key={c.id} href={base+'/inbox?conversation='+c.id} className="block truncate border-b border-gray-200 py-3 dark:border-gray-700">
-          <strong className="mr-3">{c.visitor?.email}</strong>{String(c.metadata?.subject || '')}
+          <strong className="mr-3">{c.visitor?.email || c.visitor?.name}</strong>{String(c.metadata?.subject || c.last_message?.content || 'Aysel')}
         </Link>)}
       </section>}
     </main>;

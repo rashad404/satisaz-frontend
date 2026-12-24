@@ -126,7 +126,7 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       exact: true,
     },
     {
-      label: saytWorkspace ? (lang === 'az' ? 'E-poçt' : lang === 'ru' ? 'Почта' : 'Email inbox') : t('ws.nav.inbox'),
+      label: t('ws.nav.inbox'),
       icon: Inbox,
       href: `${basePath}/inbox`,
       exact: true,

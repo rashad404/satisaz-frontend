@@ -33,9 +33,12 @@ export default function InboxPage() {
     tabCounts,
   } = useChat();
 
+  const isSayt=pathname.split('/').includes(process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV==='development'?'5':'-'))
   const [activeTab, setActiveTab] = useState<TabType>(() => {
+    if(isSayt&&searchParams.get('tab')==='aysel')return 'web';
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('satis_inbox_tab');
+      if(isSayt&&saved==='web')return 'web'
       if (saved && TAB_IDS.includes(saved as TabType)) {
         return saved as TabType;
       }
@@ -88,6 +91,7 @@ export default function InboxPage() {
 
   const c = tabCounts;
   const tabs = [
+    ...(isSayt?[{id:'web' as const,label:'Aysel',icon:MessageSquare,count:c?.web??0,countColor:'bg-emerald-500'}]:[]),
     { id: 'queue' as const, label: t('tabs.queue'), icon: Clock, count: queuedConversations.length,
       countColor: queuedConversations.length > 0 ? 'bg-yellow-500' : 'bg-gray-400' },
     { id: 'needs_reply' as const, label: t('tabs.needsReply'), icon: Reply, count: c?.needs_reply ?? 0,
@@ -171,7 +175,7 @@ export default function InboxPage() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                 )}
               >
-                <Icon className="h-4 w-4" />
+                {tab.id==='web'?<span className="text-xs font-semibold">Aysel</span>:<Icon className="h-4 w-4" />}
                 <span className={cn('text-xs font-semibold min-w-[1.25rem]', tab.count > 0 ? '' : 'text-gray-400')}>
                   {tab.count}
                 </span>

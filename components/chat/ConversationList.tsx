@@ -22,6 +22,7 @@ export function ConversationList({ tab = 'all' }: ConversationListProps) {
   const filteredConversations = conversations.filter((conv) => {
     const open = conv.status !== 'closed';
     switch (tab) {
+      case 'web': return conv.metadata?.channel==='aysel';
       case 'needs_reply': return open && conv.last_message?.sender_type !== 'agent'
         && (conv.waiting_since != null || conv.last_message?.sender_type === 'visitor');
       case 'mine': return open && conv.assigned_agent_id === currentUserId;
@@ -155,7 +156,7 @@ function ConversationItem({ conversation, isActive, onClick }: ConversationItemP
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium text-gray-900 dark:text-white truncate text-base">
-            <span className="truncate">{conversation.metadata?.channel === 'email' && <span className="mr-2 text-xs font-medium text-purple-600">{String(conversation.metadata.mailbox).split('@')[0]}</span>}{visitor?.name || visitor?.email || t('anonymousVisitor')}</span>
+            <span className="truncate">{conversation.metadata?.channel === 'aysel' && <span className="mr-2 text-xs font-semibold text-purple-600">Aysel</span>}{conversation.metadata?.channel === 'email' && <span className="mr-2 text-xs font-medium text-purple-600">{String(conversation.metadata.mailbox).split('@')[0]}</span>}{visitor?.name || visitor?.email || t('anonymousVisitor')}</span>
             {visitor?.is_verified && <span className="ml-2 inline-flex items-center gap-0.5 rounded-full bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 px-1.5 py-0.5 text-[10px] font-medium" title={t('loggedInHint')}><ShieldCheck className="h-3 w-3" /> {t('loggedIn')}</span>}
           </span>
           {conversation.waiting_since && status !== 'closed' ? (

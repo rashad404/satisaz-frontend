@@ -256,9 +256,10 @@ export interface KnowledgeBaseItem {
 }
 
 // API Request/Response Types
-export type InboxTab = 'needs_reply' | 'mine' | 'active' | 'notes' | 'closed' | 'all';
+export type InboxTab = 'web' | 'needs_reply' | 'mine' | 'active' | 'notes' | 'closed' | 'all';
 
 export interface InboxTabCounts {
+  web?: number;
   needs_reply: number;
   mine: number;
   mine_needs_reply: number;
