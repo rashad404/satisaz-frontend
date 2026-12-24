@@ -148,11 +148,17 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
         ${field('Follow-up',data.followUp?data.followUp.text+' ('+data.followUp.delaySeconds+' s)':'None')}
         ${field('Browser outcome',turn.outcome+(turn.changed?' · '+date(turn.changed/1000):''))}
         ${field('Model',data.model)}${field('First review',data.review)}
+        ${m.lookupCopyIssue?field('Lookup wording',m.lookupCopyIssue):''}
+        ${m.guideIssue?field('Skipped visual cue',m.guideIssue):''}
+        ${m.lookupResult?field('Domain check',m.lookupResult):''}
+        ${m.display?field('Chat display',m.display):''}
+        ${m.accountUnavailable?field('Account context','Unavailable. Public assistance only.'):''}
+        ${m.intermediateCodes?.length?field('Correction issue',m.intermediateCodes.join(', ')):''}
         ${m.reviewCodes?.length?field('Review reason',m.reviewCodes.join(', ')):''}
         ${m.recovery?field('Outcome',recoveryLabel(m.recovery))+
           field('First action',m.firstAction)+field('Correction attempts',m.attempts-1)+
-          (m.attempts===2?field('Second review',data.retryReview||m.retryStatus)+field('Second action',m.retryAction):'')+
-          (m.retryCodes?.length?field('Second rejection',m.retryCodes.join(', ')):'')+
+          (m.attempts>=2?field('Latest review',data.retryReview||m.retryStatus)+field('Latest action',m.retryAction):'')+
+          (m.retryCodes?.length?field('Latest rejection',m.retryCodes.join(', ')):'')+
           (m.recoveryReason?field('Reason for offering help',m.recoveryReason):''):''}
         ${field('Result',[m.status,m.stage,m.reason,m.failure,m.providerStatus].filter(Boolean).join(' · '))}
         ${field('Workspace',[m.screen,m.step,m.action].filter(Boolean).join(' → '))}
