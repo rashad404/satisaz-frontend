@@ -13,7 +13,7 @@ const ids=value=>value.trim().split(/[\s,;]+/).filter(Boolean)
 
 export async function mountOutreach(root,request,tab,names={},deals=[],legacyCount=0){
   const auto=tab==='automations'
-  let data,busy=false,view=auto?'previews':'plans',page=0
+  let data,busy=false,view=auto?'upcoming':'plans',page=0
   const account=id=>names[id]||growth?.names?.[id]||'Account #'+id
   const byDeal=new Map(deals.map(deal=>[deal.id,deal]))
   let journey='renewal',growth=null,product='all'
@@ -65,7 +65,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
   }
   const glyph=key=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]}"/></svg>`
   const states={
-    shadow:['Not sent','This was a simulation. No message was submitted.'],
+    upcoming:['Planned','Eligibility is checked again before sending.'],
     previewed:['Not sent','Approval was tested without sending.'],
     skipped:['Skipped','No message was sent.'],cancelled:['Cancelled','No message was sent.'],
     suppressed:['Not sent','The account was no longer eligible.'],
@@ -92,24 +92,15 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
   const empty=(title,detail)=>`<div class="journeyEmpty"><strong>${h(title)}</strong><small>${h(detail)}</small></div>`
   function render(){
     const {plans,owner,offsets,pending,history,recent}=data
-    if(auto&&view==='previews'&&!root.querySelector('.journeyTabs')&&history.some(row=>row.source==='satis'))view='satis'
-    const seen=new Set()
-    const previews=recent.filter(x=>{
-      if(x.state!=='shadow'||x.kind!=='expiry')return false
-      const key=[x.account,x.deal??x.id,x.channel,x.due].join('|')
-      if(seen.has(key))return false
-      seen.add(key)
-      return true
-    })
+    const upcoming=[...(data.upcoming||[]),...pending.filter(x=>x.kind!=='campaign').map(x=>({...x,review:true}))]
+      .sort((a,b)=>a.due-b.due)
     const featured=['novruz','ramadan','newyear','blackfriday']
     const rank=p=>featured.includes(p.occasion)?featured.indexOf(p.occasion):featured.length
     const calendar=campaignCalendar(data.now||Date.now()/1000).sort((a,b)=>rank(a)-rank(b))
     const opportunities=(growth?.offers||[]).filter(x=>product==='all'||x.product===product)
     const groups=auto?{
-      satis:['Satis deliveries',history.filter(x=>x.source==='satis')],
-      previews:['Unsent previews',previews],
-      alert:['Alert history',history.filter(x=>x.source==='alert')],
-      queue:['Approvals',pending.filter(x=>x.kind!=='campaign')]
+      upcoming:['Upcoming',upcoming],
+      history:['History',history.filter(x=>x.source==='satis')]
     }:{
       plans:['Campaigns',plans],
       opportunities:['Opportunities',opportunities],
@@ -140,28 +131,27 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     })
     const entries=view==='calendar'?displayed.map((p,i)=>line(p.title,p.start?p.start.slice(0,10)+' · Annual':p.occasion==='birthday'?'Daily at 10:00 Baku':p.occasion==='anniversary'?'Choose a cohort date':'Choose a confirmed date',p.occasion==='birthday'?button('Open automation','birthdays'):button('Use draft','occasion',i))).join(''):
       view==='opportunities'?displayed.map((x,i)=>line(account(x.account)+' · '+types[x.product],reasons[x.reason][0],button('Review','offer',i))).join(''):
-      (view==='plans'?[]:displayed).map((x,i)=>`<button class="journeyEntry" data-cmd="${view==='queue'?'view':'entry'}" data-index="${view==='queue'?x.id:i}">
-      <span><strong>${h(account(x.account))}</strong><small>${h([channel[x.channel],planFor(x)?.title||types[service(x)]].filter(Boolean).join(' · '))}</small></span>
-      <time>${date(x.state==='shadow'?x.due:x.at||x.updated||x.due)}</time>
-      ${view==='results'?badge(x.purchases?.length>1?x.purchases.length+' purchases':x.purchase?money(x.purchase):x.clicks.length?x.clicks.length+' clicks':status(x)[0],x.state):view==='queue'?badge('Review'):badge(status(x)[0],x.state)}
-      ${glyph('arrow')}</button>`).join('')
+      (view==='plans'?[]:displayed).map((x,i)=>`<button class="journeyEntry" data-cmd="${view==='queue'||x.review?'view':'entry'}" data-index="${view==='queue'||x.review?x.id:i}">
+      <span><strong>${h(account(x.account))}</strong><small>${h([channel[x.channel],planFor(x)?.title||types[service(x)],x.offset?(x.offset===1?'1 day before expiry':x.offset+' days before expiry'):''].filter(Boolean).join(' · '))}</small></span>
+      <time>${date(x.at||x.due||x.updated)}</time>
+      ${view==='results'?badge(x.purchases?.length>1?x.purchases.length+' purchases':x.purchase?money(x.purchase):x.clicks.length?x.clicks.length+' clicks':status(x)[0],x.state):view==='queue'||x.review?badge('Review'):badge(status(x)[0],x.state)}`+
+      glyph('arrow')+'</button>').join('')
     const descriptions={
       opportunities:['No matches','Try a different service or refresh the latest account evidence.'],
       results:['No matching messages',auto?'Only tracked reminders appear here. Previews are excluded.':'Campaigns are in preview. Drafts and tests do not count as sends.'],
-      previews:['No previews yet','Run a preview to see eligible reminders without contacting anyone.'],
-      satis:['No Satis deliveries recorded','A preview never counts as a send.'],
-      alert:['No imported records','Only earlier Alert reminder attempts appear here.'],
+      upcoming:data.upcoming?['No upcoming reminders','No eligible reminders in the next seven days.']:['Upcoming reminders unavailable','Please refresh to try again.'],
+      history:['No messages yet','Messages appear here after a sending attempt.'],
       queue:['Nothing waiting for approval','Individual requests will appear here when they are ready.'],
       reviews:['No campaign decisions yet','Skipped and previewed messages appear here.']
     }
     const starters=`<div class="journeyEmpty"><strong>Create your first campaign</strong><small>Start with a one-time announcement or repeat an offer on a schedule.</small>
       <div class="journeyGrid">${[['mail','One-time','Choose a date and audience'],['repeat','Recurring','Repeat weekly, monthly or yearly']].map(([key,name,desc],i)=>`<button data-cmd="create" data-index="${i}"><i>${glyph(key)}</i><span><strong>${name}</strong><small>${desc}</small></span>${glyph('arrow')}</button>`).join('')}</div></div>`
     const note={opportunities:'One suggestion per account. Review the need before offering a service.',calendar:'Choose a starting draft. Confirm dates and offers before scheduling.',results:auto?'Satis messages':'Campaign results only',plans:'Scheduling prepares drafts. Each message needs your approval.',queue:'Approve or skip each proposed message.',reviews:'These are review decisions, not delivery receipts.',
-      previews:'Preview only. No email or SMS was sent for these entries.',satis:'Baku time · Sent means the provider sent the message. Delivered means arrival was confirmed.',
-      alert:'Earlier attempts imported from Alert. Accepted does not confirm delivery.'}[view]
+      upcoming:'Next 7 days · Baku time. Eligibility is checked again before sending.',
+      history:'Baku time · Sent means the provider sent the message. Delivered means arrival was confirmed.'}[view]
     root.innerHTML=`<div class="journeyHead">
-      <div><h2>${auto?'Automations':'Campaigns'}</h2><small>${auto?'Review reminders and follow-ups triggered by customer activity.':'Choose who to reach, what to say and when to follow up.'}</small></div>
-      ${auto?(owner?button('Run preview','simulate'):''):button('+ New campaign','create')}</div>
+      <div><h2>${auto?'Automations':'Campaigns'}</h2><small>${auto?'Renewal reminders and birthdays · Baku time':'Choose who to reach, what to say and when to follow up.'}</small></div>
+      ${auto?'':button('+ New campaign','create')}</div>
       ${auto?`<div class="journeyGrid">${rules}
         <article class="journeyRule birthdayRule">
           <div class="ruleName"><i>${glyph('gift')}</i><div><strong>Birthdays</strong><small>Daily at 10:00 Baku</small></div></div>
@@ -174,13 +164,13 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         ${line('After expiry','Day 2 · WhatsApp draft. Day 5 · Suggest a call for valuable customers who haven’t replied.')}
       </details>`:''}
       <div class="journeyTabs">${tabs}</div>
-      <div role="status" class="journeyNote">${note}${['satis','alert'].includes(view)&&history.length>=100?' Showing matches from the latest 100 records.':''}</div>
+      <div role="status" class="journeyNote">${note}${view==='history'&&history.length>=100?' Showing the latest 100 records.':''}</div>
       ${view==='plans'?'<div class="journeyActions">'+button('Win back former customers','winback')+button('Maintenance','maintenance')+button('Modernization','modernization')+'</div>':''}
       ${view==='results'?result.html:''}
       ${view==='opportunities'&&growth?growthPanel():''}
       ${view==='plans'?(plansHtml.join('')||starters):(entries||empty(...descriptions[view]))}
       ${items.length>10?`<div class="journeyPager">${button('Previous','back')}<span>${page+1} / ${Math.ceil(items.length/10)}</span>${button('Next','next')}</div>`:''}
-      <div class="journeyFoot">${auto?(data.alertCheck?'Alert history checked '+date(data.alertCheck.checked):'No Alert history check yet'):legacyCount?'<button data-tab="legacy">Earlier drafts</button>':'<span></span>'}<span>Baku time</span></div>
+      <div class="journeyFoot">${!auto&&legacyCount?'<button data-tab="legacy">Earlier drafts</button>':'<span></span>'}<span>Baku time</span></div>
       <p role="alert"></p><dialog aria-label="Message details"></dialog>`
     const picker=root.querySelector('[data-report-plan]')
     if(picker)picker.onchange=()=>{reportPlan=picker.value;page=0;render()}
@@ -304,7 +294,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     if(action==='rule'){
       const [key,days]=Object.entries(data.offsets)[id]
       const popup=open(title(types[key]+' reminder')+badge('Template','shadow')+
-        '<p>Select a customer under Unsent previews to see their service.</p>'+
+        '<p>Select an upcoming reminder to see the customer’s message.</p>'+
         '<div class="journeyActions">'+days.map(day=>button(day+' '+(day===1?'day':'days')+' before','offset',day)).join('')+'</div><div data-sample></div>')
       const sample=day=>{
         popup.querySelector('[data-sample]').innerHTML=['email','sms'].map(k=>reminder(data.templates?.[key]?.[day],k)).join('')
@@ -319,7 +309,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     if(action==='offset')return
     if(action==='entry'){
       const item=displayed[id]
-      const report=view==='satis'&&item.message?data.report?.find(row=>row.message===item.message):null
+      const report=view==='history'&&item.message?data.report?.find(row=>row.message===item.message):null
       const x=report||item,product=service(x),def=planFor(x)
       const [label,description]=status(x)
       if(view==='results'||report){
@@ -337,32 +327,12 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         }catch{slot.textContent='Unable to load the original message.'}
         return
       }
-      if(x.source==='alert'){
-        const popup=open(title(account(x.account))+'<div data-original role="status">Loading original message…</div>')
-        const slot=popup.querySelector('[data-original]')
-        const show=(state,body)=>{
-          if(!popup.open||!slot.isConnected)return
-          const [name,detail]=states[state]||states.unknown
-          slot.innerHTML=badge(name,state)+'<p>'+detail+'</p>'+line(channel[x.channel],'Alert · '+date(x.at)+' Baku')+body
-        }
-        if(!x.original)return show(x.state,x.state==='failed'?
-          '<p>Alert recorded a failed attempt without a saved message.</p>':
-          '<p>No matching message was found in Alert.</p>')
-        try{
-          const {original}=await api({action:'original',event:x.original})
-          if(!original)return show(x.state,'<p>No matching message was found in Alert.</p>')
-          show(original.state,campaignText({channels:[x.channel],subject:original.subject,body:original.body,sms:original.body}))
-        }catch{
-          show(x.state,'<p>Could not load this message from Alert.</p>'+button('Try again','entry',id))
-        }
-        return
-      }
-      if(x.state==='shadow'){
+      if(x.state==='upcoming'){
         const email=x.channel==='email'
         const heading=channel[x.channel]+' preview'
         const popup=open(`<div class="renewalHead">
           <span class="renewalIcon">${glyph(email?'mail':'sms')}</span>
-          <strong>${h(heading)}</strong>${badge('Not sent','shadow')}
+          <strong>${h(heading)}</strong>${badge('Planned','upcoming')}
           <button type="button" data-cmd="close" aria-label="Close">${glyph('close')}</button>
         </div>
         <div class="renewalMeta"><strong>${h(account(x.account))}</strong>
@@ -378,10 +348,10 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         </div>`,true)
         const slot=popup.querySelector('[data-reminder]')
         try{
-          const {preview}=await api({action:'expiryPreview',id:x.id})
+          const {preview}=await api({action:'upcoming',key:x.key})
           if(!popup.open||!slot.isConnected)return
           if(!preview||preview.channel!==x.channel){
-            slot.innerHTML='<div class="renewalPaper">The original service or expiry date no longer matches. No message is scheduled.</div>'
+            slot.innerHTML='<div class="renewalPaper">This reminder is no longer eligible or has already been sent. Refresh to check History.</div>'
             return
           }
           const expiry=new Date(preview.expires+'T00:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
@@ -392,7 +362,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
             ${email?'<button type="button" class="previewCta" disabled>'+h(preview.button)+'</button>':'<span>'+h(preview.button)+'</span>'}
             <span class="renewalUrl">${h(preview.url)}</span>
           </div>
-          <div class="renewalFoot"><span>${preview.historical?'Past reminder':'Preview only'}</span><span>Expiry · ${h(expiry)}</span></div>`
+          <div class="renewalFoot"><span>Preview only</span><span>Expiry · ${h(expiry)}</span></div>`
         }catch{
           if(popup.open&&slot.isConnected)slot.innerHTML='<div class="renewalPaper">Could not verify the service. '+button('Try again','entry',id)+'</div>'
         }finally{
@@ -451,8 +421,6 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       payload.plan=plan
     }
     busy=true;b.disabled=true
-    const original=b.textContent
-    if(action==='simulate')b.textContent='Checking…'
     try{
       const result=await api(payload)
       if(action==='preview'){
@@ -461,21 +429,20 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
         data=result
         if(action==='segment'||action==='template')d.querySelector('[role=status]').textContent='Saved.'
         else{
-          if(action==='simulate'){view='previews';page=0}
           if(action==='save'){view='plans';page=0}
           if(d.open)d.close()
           render()
-          if(action==='simulate')root.querySelector('.journeyNote').textContent='Preview complete. Nothing was sent.'
         }
       }
     }catch(err){(d.open?d:root).querySelector('[role=alert]').textContent=err.message}
-    finally{busy=false;b.disabled=false;if(action==='simulate')b.textContent=original}
+    finally{busy=false;b.disabled=false}
   }
   root.refresh=async()=>{
     if(busy||root.querySelector('dialog[open]'))return
     busy=true
     try{
-      data=await api()
+      const [overview,forecast]=await Promise.all([api(),auto?api({action:'upcoming'}).catch(()=>null):null])
+      data={...overview,upcoming:forecast?.upcoming}
       if(view==='opportunities')growth=await api({action:'growth'})
       const folded=root.querySelector('.journeySteps')?.open
       render()
