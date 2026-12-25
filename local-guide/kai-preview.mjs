@@ -52,7 +52,7 @@ async function accountFacts(internal,ticket,requestId){
 }
 export function previewServer(client=null,record=recordRequest,internal=false,readFacts=null,inspector=null,resolve=accountFacts,voiceKey=null,speak=synthesize,recognize=transcribe,localHostValue=process.env.SAYTAZ_HOST){
   const gateway=localGateway(localHostValue)
-  const origin=internal?'https://sayt.az':gateway.origin
+  const origins=internal?['https://sayt.az']:gateway.origins
   const hosts=internal?['127.0.0.1:8043']:gateway.hosts
   let active=0
   const budget=[]
@@ -91,8 +91,9 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
       res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
       res.end(JSON.stringify(value))
     }
-    if(!hosts.includes(req.headers.host)||req.headers.origin!==origin)return end(403)
-    res.setHeader('Access-Control-Allow-Origin',origin)
+    if(!hosts.includes(req.headers.host)||!origins.includes(req.headers.origin))return end(403)
+    res.setHeader('Access-Control-Allow-Origin',req.headers.origin)
+    res.setHeader('Vary','Origin')
     res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Request-ID')
     res.setHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS')
     if(req.method==='OPTIONS')return end(204)
