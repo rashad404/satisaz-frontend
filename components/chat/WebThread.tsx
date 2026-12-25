@@ -8,7 +8,7 @@ import {AnswerReview} from './AnswerReview'
 import {inboxAnswer} from './privateReferences'
 import {ArrowLeft,Check,Copy,Send} from 'lucide-react'
 
-type State={workspace?:Workspace;pending?:Array<{id:number;message:number;team:string;text:string}>;generation:number;turn:string;agent?:string;human:boolean;mine:boolean;messages:Array<{id:number;type:string;author?:string;text:string;at:number;replyTo?:string}>}
+type State={lead?:{name:string;email?:string;phone?:string;callback?:boolean;interest?:string};workspace?:Workspace;pending?:Array<{id:number;message:number;team:string;text:string}>;generation:number;turn:string;agent?:string;human:boolean;mine:boolean;messages:Array<{id:number;type:string;author?:string;text:string;at:number;replyTo?:string}>}
 
 export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;visitor:string;onBack?:()=>void}){
   const lang=useLocale()
@@ -103,6 +103,14 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
     {changed&&<button role="alert" className="p-2 text-sm" onClick={()=>setChanged(false)}>{t('Müştərinin ekranı dəyişdi. Yeni görünüşü yoxlayın.','The customer\'s screen changed. Check the current step before trying again.','Экран клиента изменился. Проверьте текущий шаг.')}</button>}
     <div className={s.columns} data-chat-only={chatOnly||!state?.workspace?.history?.length}>
     <div className={s.chat}>
+    {state?.lead&&<div className="flex flex-wrap items-center gap-x-3 border-b px-4 py-2 text-sm dark:border-gray-700">
+      <strong>{state.lead.name}</strong>
+      {state.lead.interest&&<span>{state.lead.interest}</span>}
+      {state.lead.email&&<a className="break-all underline" href={'mailto:'+encodeURIComponent(state.lead.email)}>{state.lead.email}</a>}
+      {state.lead.phone&&<a className="underline" href={'tel:'+state.lead.phone}>{state.lead.phone}</a>}
+      {state.lead.callback&&<strong>{t('Zəng istəyir','Callback requested','Просит перезвонить')}</strong>}
+      <small>{t('Qonaq','Guest','Гость')}</small>
+    </div>}
     <div ref={log} className={s.log} role="log">
       {state?.messages.map(m=><article key={m.id} className={m.type==='visitor'?s.visitor:undefined}>
         {m.replyTo&&<blockquote>{m.replyTo}</blockquote>}

@@ -69,7 +69,7 @@ const rows=[
        assert.equal(body.text,'Specific reply')
        answered=true
      }else assert.equal(body.action,'status')
-     return r.fulfill({headers,json:{generation:1,human:false,pending:answered?[]:[{id:21,message:1,team:'technical',text:'Domain transfer?'}],
+     return r.fulfill({headers,json:{lead:{name:'Murad',email:'guest@example.invalid',interest:'hosting'},generation:1,human:false,pending:answered?[]:[{id:21,message:1,team:'technical',text:'Domain transfer?'}],
        messages:[{id:1,type:'ai',text:'example.com expires on 2027-06-20.',at:Math.floor(now/1000)}]}})
    }
    if(path.endsWith('/messages')&&req.method()==='POST')throw Error('Unexpected send')
@@ -109,6 +109,8 @@ const rows=[
   await btn('Aysel').first().click()
   await person('Murad').click()
   await btn('Take over').waitFor()
+  await p.getByRole('link',{name:'guest@example.invalid'}).waitFor()
+  if(process.env.LEAD_CAPTURE)await p.screenshot({path:process.env.LEAD_CAPTURE+width+'.png'})
   await btn('Copy conversation ID 2').click()
   assert.equal(await p.evaluate(()=>window.copiedThread),'2')
   const transcript=await p.getByRole('log').innerText()
