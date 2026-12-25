@@ -31,7 +31,10 @@ const rows=[
   const errors=[]
   let answered=false,approved=0,prepared=0
   p.on('pageerror',e=>errors.push(e.message))
-  await p.addInitScript(()=>localStorage.setItem('token','local-inbox-fixture'))
+  await p.addInitScript(()=>{
+    localStorage.setItem('token','local-inbox-fixture')
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedThread=text}}})
+  })
   await p.route('**/*',r=>{
    const req=r.request(),url=new URL(req.url()),path=url.pathname
    if(url.origin===origin&&req.method()==='GET')return r.continue()
@@ -67,7 +70,7 @@ const rows=[
        answered=true
      }else assert.equal(body.action,'status')
      return r.fulfill({headers,json:{generation:1,human:false,pending:answered?[]:[{id:21,message:1,team:'technical',text:'Domain transfer?'}],
-       messages:[{id:1,type:'ai',text:'How can I help?',at:Math.floor(now/1000)}]}})
+       messages:[{id:1,type:'ai',text:'example.com expires on 2027-06-20.',at:Math.floor(now/1000)}]}})
    }
    if(path.endsWith('/messages')&&req.method()==='POST')throw Error('Unexpected send')
    return reply([])
@@ -106,6 +109,11 @@ const rows=[
   await btn('Aysel').first().click()
   await person('Murad').click()
   await btn('Take over').waitFor()
+  await btn('Copy conversation ID 2').click()
+  assert.equal(await p.evaluate(()=>window.copiedThread),'2')
+  const transcript=await p.getByRole('log').innerText()
+  assert.match(transcript,/example\.com expires/)
+  assert.doesNotMatch(transcript,/\[site0\]/)
   assert(!await p.getByRole('searchbox').isVisible())
   assert.equal(await p.getByRole('link',{name:'Dashboard'}).count(),0)
   assert.equal((await btn('Back to conversations').boundingBox()).y<80,true)

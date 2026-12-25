@@ -5,13 +5,30 @@ import {apiClient} from '@/lib/api/client'
 import CustomerPanel,{type Workspace,type Command} from './CustomerPanel'
 import s from './WebThread.module.css'
 import {AnswerReview} from './AnswerReview'
-import {ArrowLeft,Send} from 'lucide-react'
+import {inboxAnswer} from './privateReferences'
+import {ArrowLeft,Check,Copy,Send} from 'lucide-react'
 
 type State={workspace?:Workspace;pending?:Array<{id:number;message:number;team:string;text:string}>;generation:number;turn:string;agent?:string;human:boolean;mine:boolean;messages:Array<{id:number;type:string;author?:string;text:string;at:number;replyTo?:string}>}
 
 export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;visitor:string;onBack?:()=>void}){
   const lang=useLocale()
   const t=(az:string,en:string,ru:string)=>lang==='az'?az:lang==='ru'?ru:en
+  const [copied,setCopied]=useState(false)
+  const copyLabel=t('Söhbət nömrəsini kopyala','Copy conversation ID','Скопировать номер чата')
+  const copiedLabel=t('Kopyalandı','Copied','Скопировано')
+  useEffect(()=>{
+    if(!copied)return
+    const timer=setTimeout(()=>setCopied(false),2000)
+    return ()=>clearTimeout(timer)
+  },[copied])
+  async function copyId(){
+    try{
+      await navigator.clipboard.writeText(String(id))
+      setCopied(true)
+    }catch{
+      window.prompt(copyLabel,String(id))
+    }
+  }
   const [state,setState]=useState<State>()
   const [chatOnly,showChat]=useState(false)
   const [draft,setDraft]=useState('')
@@ -70,6 +87,11 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
       <div className="min-w-0 flex-1"><strong className="block truncate">{visitor}</strong>
         <small>{site?.name||'Sayt.az'} / {site?.assistant||'Aysel'}{state?.human&&state.agent?' / '+state.agent:''}</small>
       </div>
+      <button type="button" className={s.copyId} onClick={copyId}
+        title={copied?copiedLabel:copyLabel} aria-label={copyLabel+' '+id}>
+        #{id}{copied?<Check size={15}/>:<Copy size={15}/>}
+        <span className="sr-only" role="status">{copied?copiedLabel:''}</span>
+      </button>
       {!!state?.workspace?.history?.length&&<button className={s.switch} onClick={()=>showChat(!chatOnly)}>
         {chatOnly?t('Ekran','Workspace','Экран'):t('Söhbət','Chat','Чат')}{!chatOnly&&canAnswer&&!!state?.pending?.length&&' ('+state.pending.length+')'}
       </button>}
@@ -84,7 +106,7 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
     <div ref={log} className={s.log} role="log">
       {state?.messages.map(m=><article key={m.id} className={m.type==='visitor'?s.visitor:undefined}>
         {m.replyTo&&<blockquote>{m.replyTo}</blockquote>}
-        <p>{m.type!=='visitor'&&<strong>{!site&&(!m.author||m.author==='Aysel')&&<img src="/aysel/aysel-portrait.webp" alt=""/>}{m.author||site?.assistant||'Aysel'}</strong>}{m.text}</p>
+        <p>{m.type!=='visitor'&&<strong>{!site&&(!m.author||m.author==='Aysel')&&<img src="/aysel/aysel-portrait.webp" alt=""/>}{m.author||site?.assistant||'Aysel'}</strong>}{m.type==='ai'&&!site?inboxAnswer(m.text,lang):m.text}</p>
         <time>{new Date(m.at*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit'})}</time>
         {canAnswer&&m.type==='visitor'&&<AnswerReview tenant={tenant} target={{thread:id,message:m.id,question:m.text,visitor}} disabled={busy||failed}/>}
       </article>)}

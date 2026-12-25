@@ -8,6 +8,7 @@ import {useChat} from '@/contexts/ChatContext'
 import {activityTime,needsReply} from './inboxOrder'
 import type {DeskTab,InboxTab} from '@/lib/types/chat'
 import {AnswerReview} from './AnswerReview'
+import {inboxAnswer} from './privateReferences'
 import {ChatWindow} from './ChatWindow'
 import s from './SaytInbox.module.css'
 
@@ -84,6 +85,7 @@ export function SaytInbox(){
         {conversationError&&<div role="alert" className="p-4">{t('Mesajları yükləmək olmadı.','Could not load conversations.','Не удалось загрузить сообщения.')}</div>}
         {rows.map(c=>{
           const web=c.metadata?.channel==='aysel'
+          const snippet=c.last_message?.content?.trim().split('\n')[0] || ''
           const sales=c.metadata?.mailbox==='sales@sayt.az'
           const name=c.visitor?.name||c.visitor?.email||t('Ziyarətçi','Visitor','Посетитель')
           const when=activityTime(c)
@@ -98,7 +100,7 @@ export function SaytInbox(){
             <span className={s.person}>{!!c.unread_count&&<i className={s.dot}/>}<strong>{name}</strong></span>
               {when!==null&&<time title={day+' · '+clock.format(when)+' Baku'}>{day===today?clock.format(when):day.slice(0,-5)}</time>}
             <span className={s.preview}>{!web&&<span className={s.subject}>{String(c.metadata?.subject||t('Mövzusuz','No subject','Без темы'))}</span>}
-            <span className={s.snippet}>{c.last_message?.content?.trim().split('\n')[0]}</span></span>
+            <span className={s.snippet}>{web&&c.last_message?.sender_type==='ai'?inboxAnswer(snippet,lang):snippet}</span></span>
             <span className={s.meta}>
               <span className={s.tag} data-channel={web?'web':sales?'sales':'support'}>
                 {web?<MessageCircle size={13}/>:<Mail size={13}/>}
