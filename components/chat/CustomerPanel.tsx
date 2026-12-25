@@ -9,10 +9,10 @@ type Basket={visible:boolean;phase:string;unit:string;total:number|null;discount
 type Checkout={ready:boolean;type?:string;period:number;total?:number;currency?:string;needsFunds?:boolean;needsProfile?:boolean;eligibility?:string}
 type Entry={revision:number;at:number;panel:{component:string;domainInput?:string;step:string;cycle:string;targets:string[];plan?:string;years:number;prices:number[];checkout?:Checkout;cart?:Basket;order?:{reference:string;currency:string;total:number;service:string};signed?:boolean}}
 export type Site={name:string;assistant:string;url:string;components:Record<string,string>;targets:Record<string,string>;actions:Record<string,string>}
-export type Workspace={site?:Site;connection:string;delivery?:string;history:Entry[]}
+export type Workspace={site?:Site;connection:string;delivery?:string;resumable?:boolean;replaceable?:boolean;history:Entry[]}
 export type Command={type:string;target?:string;other?:string;text?:string;selection?:Record<string,unknown>}
 type Props={path:string;workspace?:Workspace;control:boolean;busy:boolean;guide:(cmd:Command,revision:number)=>void;t:(az:string,en:string,ru:string)=>string}
-const saytOrigin=process.env.NODE_ENV==='development'?developmentSaytOrigin.replace(/:3001$/,':3189'):'https://sayt.az'
+const saytOrigin=process.env.NODE_ENV==='development'?developmentSaytOrigin:'https://sayt.az'
 
 export default function CustomerPanel({path,workspace,control,busy,guide,t}:Props){
  const site=workspace?.site
@@ -56,7 +56,9 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
  const plans=panel?.step==='plans'&&panel.targets.filter(k=>k.startsWith(panel.component+':'))||[]
  const targets=panel?.targets||[]
  const target=targets.includes(selected)?selected:plans[0]||targets[0]
- const allowed=connected&&control&&!revision&&workspace?.connection==='live'&&!busy&&workspace.delivery!=='pending'
+ const live=workspace?.connection==='live'
+ const editing=control&&!revision&&(live||(!site&&!!workspace?.resumable))
+ const allowed=connected&&editing&&!busy&&(workspace?.delivery!=='pending'||!!workspace?.replaceable)
  useEffect(()=>{
    if(!entry||connected){delay(false);return}
    const reconnect=()=>{if(!document.hidden&&navigator.onLine)retry(n=>n+1)}
@@ -70,7 +72,6 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
    }
  },[!!entry,connected,attempt])
  useEffect(()=>{if(revision&&!entry)history(0)},[revision,entry])
- const editing=control&&!revision&&workspace?.connection==='live'
  const balance=profile?.balance!=null&&profile.currency===checkout?.currency?Math.round(Number(profile.balance)*100):null
  const confirmRemoval=()=>window.confirm(t('Seçilmiş xidməti səbətdən çıxaraq?','Remove the selected service from the cart?','Убрать услугу?'))
  const latest=useRef({entry,target,other,allowed,guide,site,pointing})

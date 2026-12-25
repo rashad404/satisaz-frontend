@@ -29,6 +29,7 @@ const rows=[
   const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===375?'dark':'light'})
   p.setDefaultTimeout(8500)
   const errors=[]
+  const commands=[]
   let taken=false, snapshots=0, domainInput='test', suffix='.com.az'
   let answered=false,approved=0,prepared=0
   p.on('pageerror',e=>errors.push(e.message))
@@ -39,7 +40,7 @@ const rows=[
   await p.route('**/*',r=>{
    const req=r.request(),url=new URL(req.url()),path=url.pathname
    if(/analytics|gtag|collect|pixel|beacon|doubleclick|facebook/i.test(url.href))return r.abort()
-   if(url.origin==='http://'+host+':3189'&&req.method()==='GET'&&!path.startsWith('/api/'))return r.continue()
+   if(url.origin==='http://'+host+':3001'&&req.method()==='GET'&&!path.startsWith('/api/'))return r.continue()
    if(url.origin===origin&&req.method()==='GET')return r.continue()
    if(url.hostname==='fonts.googleapis.com')return r.fulfill({contentType:'text/css',body:''})
    if(url.hostname!==host)return r.abort()
@@ -59,11 +60,13 @@ const rows=[
      const body=req.postDataJSON()
      if(body.action==='take'||taken){
        taken=true
+       if(body.action==='guide')commands.push(body.command)
        const panel={component:'domain',domain:'test.com.az',domainInput,availability:'taken',step:'domain',suffix,
          cycle:'year',targets:['domainSearch'],years:1,language:'az',theme:'light',prices:[]}
        const history=snapshots++>=2?[{panel,revision:suffix==='.net'?8:7,at:Math.floor(now/1000)}]:[]
        return r.fulfill({headers,json:{generation:2,human:true,mine:true,messages:[],pending:[],
-         workspace:{connection:history.length?'live':'offline',history}}})
+         workspace:{connection:'offline',resumable:true,history,delivery:commands.length?'pending':null,
+           replaceable:commands.at(-1)?.type==='editDomain'}}})
      }
      if(body.action==='redraft'){
        prepared++
@@ -108,8 +111,15 @@ const rows=[
    await view.locator('select[name=extension] option:checked').filter({hasText:/^\.net$/}).waitFor({state:'attached'})
    assert.equal(await view.locator('select[name=extension]').inputValue(),'.net')
    if(process.env.PREVIEW_DIR)await view.locator('main').screenshot({path:process.env.PREVIEW_DIR+'/mirror-'+width+'.png'})
+   await view.locator('input[name=label]').fill('test1')
+   for(let i=0;i<40&&!commands.length;i++)await p.waitForTimeout(100)
+   assert.deepEqual(commands[0],{type:'editDomain',target:'test1',other:'.net'})
+   if(width===375)await view.locator('input[name=label]').press('Enter')
+   else await view.getByRole('button',{name:'Domeni yoxla'}).click()
+   for(let i=0;i<40&&commands.length<2;i++)await p.waitForTimeout(100)
+   assert.deepEqual(commands[1],{type:'searchDomain',target:'test1.net'})
    assert.deepEqual(errors,[])
-   console.log(width,'takeover recovered the checked domain and search form')
+   console.log(width,'offline takeover sends edit then search while waiting for delivery')
    await p.close()
    continue
   }
