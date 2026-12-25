@@ -7,7 +7,7 @@ import {apiClient} from '@/lib/api/client'
 import s from './WebThread.module.css'
 type Basket={visible:boolean;phase:string;unit:string;total:number|null;discount:number;issues:string[];lines:{service:string;plan:string;period:number;cents:number|null;needsDns:boolean}[]}
 type Checkout={ready:boolean;type?:string;period:number;total?:number;currency?:string;needsFunds?:boolean;needsProfile?:boolean;eligibility?:string}
-type Entry={revision:number;at:number;panel:{component:string;step:string;cycle:string;targets:string[];plan?:string;years:number;prices:number[];checkout?:Checkout;cart?:Basket;order?:{reference:string;currency:string;total:number;service:string};signed?:boolean}}
+type Entry={revision:number;at:number;panel:{component:string;domainInput?:string;step:string;cycle:string;targets:string[];plan?:string;years:number;prices:number[];checkout?:Checkout;cart?:Basket;order?:{reference:string;currency:string;total:number;service:string};signed?:boolean}}
 export type Site={name:string;assistant:string;url:string;components:Record<string,string>;targets:Record<string,string>;actions:Record<string,string>}
 export type Workspace={site?:Site;connection:string;delivery?:string;history:Entry[]}
 export type Command={type:string;target?:string;other?:string;text?:string;selection?:Record<string,unknown>}
@@ -121,7 +121,7 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
  useEffect(()=>{
    if(connected&&entry)bridge.current?.send('state',{...entry,target:selected,other,control:allowed,editing,pointing,
      ...(site?{}:{balance,delivery:workspace?.delivery})})
- },[connected,entry?.revision,selected,other,allowed,editing,pointing,balance,workspace?.delivery])
+ },[connected,entry?.revision,entry?.panel.domainInput,selected,other,allowed,editing,pointing,balance,workspace?.delivery])
  useEffect(()=>{pick('');pair('');write('');point(false)},[entry?.revision])
  const sections=['overview','domains','hosting','email','subscriptions','renewals','balance','profile','settings','notifications','vps','servers','reseller']
  const serviceKey=({domains:'domain',subscriptions:'support'} as Record<string,string>)[panel?.step||'']||panel?.step

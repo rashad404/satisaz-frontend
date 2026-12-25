@@ -29,7 +29,7 @@ const rows=[
   const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===375?'dark':'light'})
   p.setDefaultTimeout(8500)
   const errors=[]
-  let taken=false, snapshots=0
+  let taken=false, snapshots=0, domainInput='test', suffix='.com.az'
   let answered=false,approved=0,prepared=0
   p.on('pageerror',e=>errors.push(e.message))
   await p.addInitScript(()=>{
@@ -59,9 +59,9 @@ const rows=[
      const body=req.postDataJSON()
      if(body.action==='take'||taken){
        taken=true
-       const panel={component:'domain',domain:'test.az',availability:'taken',step:'domain',suffix:'.az',
+       const panel={component:'domain',domain:'test.com.az',domainInput,availability:'taken',step:'domain',suffix,
          cycle:'year',targets:['domainSearch'],years:1,language:'az',theme:'light',prices:[]}
-       const history=snapshots++>=2?[{panel,revision:7,at:Math.floor(now/1000)}]:[]
+       const history=snapshots++>=2?[{panel,revision:suffix==='.net'?8:7,at:Math.floor(now/1000)}]:[]
        return r.fulfill({headers,json:{generation:2,human:true,mine:true,messages:[],pending:[],
          workspace:{connection:history.length?'live':'offline',history}}})
      }
@@ -95,9 +95,19 @@ const rows=[
    await btn('Take over').click()
    await p.getByText(/Waiting for the customer/).waitFor()
    const view=p.frameLocator('iframe[title="Customer workspace"]')
-   await view.getByText('test.az',{exact:true}).waitFor({timeout:25000})
+   await view.getByText('test.com.az',{exact:true}).waitFor({timeout:25000})
+   await view.locator('main[data-living] img[src="/aysel-portrait.webp"]').waitFor({state:'visible',timeout:2500})
+   assert.equal(await view.locator('select[name=extension]').inputValue(),'.com.az')
    assert.equal(await view.locator('input[name=label]').inputValue(),'test')
-   assert.equal(await view.locator('select[name=extension]').inputValue(),'.az')
+   domainInput='next'
+   await view.locator('input[name=label]').evaluate(async el=>{
+     for(let i=0;i<80&&el.value!=='next';i++)await new Promise(resolve=>setTimeout(resolve,100))
+   })
+   assert.equal(await view.locator('input[name=label]').inputValue(),'next')
+   suffix='.net'
+   await view.locator('select[name=extension] option:checked').filter({hasText:/^\.net$/}).waitFor({state:'attached'})
+   assert.equal(await view.locator('select[name=extension]').inputValue(),'.net')
+   if(process.env.PREVIEW_DIR)await view.locator('main').screenshot({path:process.env.PREVIEW_DIR+'/mirror-'+width+'.png'})
    assert.deepEqual(errors,[])
    console.log(width,'takeover recovered the checked domain and search form')
    await p.close()

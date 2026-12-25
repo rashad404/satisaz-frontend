@@ -1,6 +1,6 @@
 {
     "protocol": "satis.workspace.v1",
-    "validation": "10297600320580b8edc1d3875d19c127f27f13d922cf977b94b5978bbf136588",
+    "validation": "0ff4bdb023c365d4b5a9052859a0739b33122125b184b61b4e4b3175b52aeda1",
     "fields": [
         "availability",
         "calculator",
@@ -9,6 +9,7 @@
         "component",
         "cycle",
         "domain",
+        "domainInput",
         "extension",
         "funding",
         "language",
