@@ -17,6 +17,14 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
  const site=workspace?.site
  const url=site?.url||saytOrigin+'/aysel/workspace'
  const origin=new URL(url).origin
+ const [expanded,expand]=useState(false)
+ const [tools,showTools]=useState(false)
+ useEffect(()=>{
+   if(!expanded)return
+   const exit=(event:KeyboardEvent)=>{if(event.key==='Escape')expand(false)}
+   window.addEventListener('keydown',exit)
+   return ()=>window.removeEventListener('keydown',exit)
+ },[expanded])
  const frame=useRef<HTMLIFrameElement>(null)
  const [revision,history]=useState(0)
  const [selected,pick]=useState('')
@@ -90,7 +98,7 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
  const buttons:Record<string,string>=site?.components||{hosting:t('Hostinq','Hosting','Хостинг'),domain:t('Domen','Domain','Домен'),email:t('E-poçt','Email','Почта'),support:t('Dəstək','Support','Поддержка'),website:t('Sayt','Website','Сайт')}
  const labels:Record<string,string>={applied:t('Göstərildi','Applied','Показано'),pending:t('Göndərilir','Sending','Отправляется'),expired:t('Vaxt bitdi','Expired','Истекло'),rejected:t('Tətbiq olunmadı','Not applied','Не применено')}
  const status=revision?t('Tarixçə','History','История'):workspace?.connection==='live'?t('Canlı','Live','В сети'):t('Son görünüş','Last view','Последний вид')
- return <section className={s.work}>
+ return <section className={s.work} data-tools={tools} data-expanded={expanded}>
   <div className={s.controls}>
    <span>{status}</span>
    {!!entries.length&&<select aria-label={t('Addım','View step','Экран')} value={revision} onChange={e=>history(+e.target.value)}>
@@ -98,6 +106,12 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
     {entries.map(r=><option key={r.revision} value={r.revision}>{new Date(r.at*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Baku'})} · {buttons[r.panel.component]||r.panel.component} / {r.panel.step}</option>)}
    </select>}
    {!revision&&workspace?.delivery&&<small role="status">{labels[workspace.delivery]}</small>}
+   {entry&&control&&!revision&&<button type="button" aria-pressed={tools} onClick={()=>{showTools(!tools)}}>
+    {tools?t('Alətləri gizlət','Hide tools','Скрыть инструменты'):t('Alətləri göstər','Show tools','Показать инструменты')}
+   </button>}
+   {entry&&<button type="button" aria-pressed={expanded} onClick={()=>expand(!expanded)}>
+    {expanded?t('Kiçilt','Collapse','Свернуть'):t('Genişləndir','Expand','Развернуть')}
+   </button>}
   </div>
   {panel?.component==='account'&&profile?.name&&<details className={s.profile} open>
     <summary>{profile.name} {profile.balance!=null?' · '+profile.balance+' '+profile.currency:''}</summary>
@@ -109,7 +123,7 @@ export default function CustomerPanel({path,workspace,control,busy,guide,t}:Prop
   {delayed&&<p className={s.empty} role="status">{t('Ekran açılmadı. Söhbətə davam edə bilərsiniz.','Workspace unavailable. You can still chat.','Экран недоступен. Чат работает.')}</p>}
   {entry?<iframe title={t('Müştərinin ekranı','Customer workspace','Экран клиента')} ref={frame} sandbox="allow-scripts allow-same-origin" src={url} referrerPolicy="no-referrer"/>:
     <p className={s.empty}>{t('Bu söhbət üçün ekran məlumatı yoxdur.','No saved view for this conversation.','Для этого чата нет сохранённого экрана.')}</p>}
-  {entry&&control&&!revision&&<fieldset disabled={!allowed} className={s.tools}>
+  {entry&&control&&!revision&&tools&&<fieldset disabled={!allowed} className={s.tools}>
     {!site&&<GuideCopilot path={path} revision={entry.revision} key={entry.revision} apply={run} t={t} names={names}/>}
     {panel.component!=='cart'&&<>
     {Object.entries(buttons).map(([key,label])=><button key={key} data-picked={panel.component===key} onClick={()=>run({type:'open',target:key})}>{label}</button>)}

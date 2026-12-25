@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from 'react';
 import { useChat } from '@/contexts/ChatContext';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -14,6 +15,7 @@ import {
   ArrowDownRight,
   Inbox,
 } from 'lucide-react';
+import {activityTime,needsReply} from '@/components/chat/inboxOrder'
 import { cn } from '@/lib/utils';
 
 export default function WorkspaceDashboard() {
@@ -24,12 +26,20 @@ export default function WorkspaceDashboard() {
 
   const {
     tenant,
-    conversations,
+    conversations, setConversationTab, setConversationSearch,
     queuedConversations,
     onlineAgentsCount,
     agents,
     isLoadingTenant,
   } = useChat();
+
+  const isDesk = String(tenantId) === (process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV === 'development' ? '5' : ''));
+  useEffect(() => {
+    if (isDesk) {
+      setConversationSearch('');
+      setConversationTab('desk');
+    }
+  }, [isDesk, setConversationSearch, setConversationTab]);
 
   if (isLoadingTenant) {
     return (
@@ -39,29 +49,39 @@ export default function WorkspaceDashboard() {
     );
   }
 
-  const saytWorkspace = String(tenantId) === (process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV === 'development' ? '5' : ''));
-  if (saytWorkspace) {
+  if (isDesk) {
     const labels = lang === 'az' ? ['Gələnlər', 'Satış', 'Ayseli aç'] :
       lang === 'ru' ? ['Входящие', 'Продажи', 'Открыть Айсель'] : ['Inbox', 'Sales', 'Open Aysel'];
     const base = `/${lang}/workspaces/${tenantId}`;
-    const mail = conversations.filter(c => ['email','aysel'].includes(String(c.metadata?.channel))).slice(0, 5);
-    return <main className="mx-auto w-full max-w-4xl overflow-y-auto p-5 md:p-9">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">{tenant?.name || 'Sayt.az'}</h1>
-        <a className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-white" href="https://sayt.az/aysel" target="_blank" rel="noopener noreferrer">{labels[2]} <ArrowUpRight size={17}/></a>
+    const local=(az:string,en:string,ru:string)=>lang==='az'?az:lang==='ru'?ru:en
+    const recent=conversations.filter(c=>['email','aysel'].includes(String(c.metadata?.channel)))
+      .sort((a,b)=>(activityTime(b)??0)-(activityTime(a)??0))
+    const next=recent.find(needsReply)
+    return <div className="satis-home">
+      <header>
+        <h1>{tenant?.name||'Sayt.az'}</h1>
+        <a href="https://sayt.az/aysel" target="_blank" rel="noopener noreferrer">{labels[2]} <ArrowUpRight size={16}/></a>
       </header>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {['inbox','sales'].map((section,i) => <Link key={section} href={base+'/'+section} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-5 font-semibold hover:border-purple-400 dark:border-gray-700 dark:bg-gray-800">
-          {i ? <TrendingUp className="text-purple-500"/> : <Inbox className="text-purple-500"/>}
-          {labels[i]} <ArrowUpRight className="ml-auto text-gray-400" size={17}/>
-        </Link>)}
+      <div className="satis-actions">
+        <Link href={base+'/inbox'+(next?'?conversation='+next.id:'')}>
+          <Inbox size={26}/>
+          <div><strong>{next?local('Növbəti mesaja cavab ver','Reply to the next message','Ответить на сообщение'):labels[0]}</strong>
+            <span>{next?.visitor?.name||local('Söhbətlər və e-poçt','Conversations and email','Чаты и письма')}</span></div>
+          <ArrowUpRight size={20}/>
+        </Link>
+        <Link href={base+'/sales'}><TrendingUp size={26}/><div><strong>{labels[1]}</strong>
+          <span>{local('Müştərilər və tapşırıqlar','Customers and follow-ups','Клиенты и задачи')}</span></div><ArrowUpRight size={20}/></Link>
       </div>
-      {mail.length>0 && <section className="mt-8"><h2 className="mb-3 font-semibold">{t('recentConversations')}</h2>
-        {mail.map(c=><Link key={c.id} href={base+'/inbox?conversation='+c.id} className="block truncate border-b border-gray-200 py-3 dark:border-gray-700">
-          <strong className="mr-3">{c.visitor?.email || c.visitor?.name}</strong>{String(c.metadata?.subject || c.last_message?.content || 'Aysel')}
+      <section>
+        <header><h2>{t('recentConversations')}</h2><Link href={base+'/inbox'}>{labels[0]} <ArrowUpRight size={16}/></Link></header>
+        {!recent.length&&<p>{local('Hələ mesaj yoxdur','No messages yet','Сообщений пока нет')}</p>}
+        {recent.slice(0,8).map(c=><Link key={c.id} href={base+'/inbox?conversation='+c.id}>
+          <strong>{c.visitor?.name||c.visitor?.email||'Sayt.az'}</strong>
+          <span>{String(c.metadata?.subject||c.last_message?.content||'')}</span>
+          <small>{c.metadata?.channel==='aysel'?'Aysel':local('E-poçt','Email','Почта')}</small>
         </Link>)}
-      </section>}
-    </main>;
+      </section>
+    </div>
   }
 
   const stats = [

@@ -13,7 +13,7 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
   const lang=useLocale()
   const t=(az:string,en:string,ru:string)=>lang==='az'?az:lang==='ru'?ru:en
   const [state,setState]=useState<State>()
-  const [pane,show]=useState('chat')
+  const [chatOnly,showChat]=useState(false)
   const [draft,setDraft]=useState('')
   const [selected,setSelected]=useState<number|null>(null)
   const target=state?.pending?.find(q=>q.id===selected)
@@ -66,21 +66,20 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
   },[state?.messages.at(-1)?.id])
   return <section className={s.desk}>
     <header className={s.header}>
-      {onBack&&<button aria-label={t('Geri','Back','Назад')} onClick={onBack}><ArrowLeft size={20}/></button>}
+      {onBack&&<button className={s.back} aria-label={t('Söhbətlərə qayıt','Back to conversations','К списку чатов')} onClick={onBack}><ArrowLeft size={18}/><span>{t('Söhbətlər','Conversations','Чаты')}</span></button>}
       <div className="min-w-0 flex-1"><strong className="block truncate">{visitor}</strong>
-        <small>{site?.name||'Sayt.az'} / {site?.assistant||'Aysel'} · {state?(state.human?state.agent:site?.assistant||'Aysel'):'…'}</small>
+        <small>{site?.name||'Sayt.az'} / {site?.assistant||'Aysel'}{state?.human&&state.agent?' / '+state.agent:''}</small>
       </div>
+      {!!state?.workspace?.history?.length&&<button className={s.switch} onClick={()=>showChat(!chatOnly)}>
+        {chatOnly?t('Ekran','Workspace','Экран'):t('Söhbət','Chat','Чат')}{!chatOnly&&canAnswer&&!!state?.pending?.length&&' ('+state.pending.length+')'}
+      </button>}
       {state&&(!state.human||state.mine)&&<button disabled={busy||failed} onClick={()=>action(state.human?'release':'take')}
-        className="disabled:opacity-50">
+        className={s.take}>
         {state.human&&site?t('Geri qaytar','Hand back','Вернуть'):state.human?t('Ayselə qaytar','Return to Aysel','Вернуть Айсель'):t('Söhbətə qoşul','Take over','Подключиться')}
       </button>}
     </header>
-    {changed&&<button role="alert" className="p-2 text-sm" onClick={()=>setChanged(false)}>{t('Müştərinin ekranı dəyişdi. Yeni görünüşü yoxlayın.','The customer’s screen changed. Check the current step before trying again.','Экран клиента изменился. Проверьте текущий шаг.')}</button>}
-    <nav className={s.switch}>
-      <button aria-pressed={pane==='chat'} onClick={()=>show('chat')}>{t('Söhbət','Chat','Чат')}</button>
-      <button aria-pressed={pane==='work'} onClick={()=>show('work')}>{t('Ekran','Workspace','Экран')}</button>
-    </nav>
-    <div className={s.columns} data-view={pane}>
+    {changed&&<button role="alert" className="p-2 text-sm" onClick={()=>setChanged(false)}>{t('Müştərinin ekranı dəyişdi. Yeni görünüşü yoxlayın.','The customer\'s screen changed. Check the current step before trying again.','Экран клиента изменился. Проверьте текущий шаг.')}</button>}
+    <div className={s.columns} data-chat-only={chatOnly||!state?.workspace?.history?.length}>
     <div className={s.chat}>
     <div ref={log} className={s.log} role="log">
       {state?.messages.map(m=><article key={m.id} className={m.type==='visitor'?s.visitor:undefined}>
@@ -103,9 +102,9 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
     {selected!==null&&!target&&<button className="p-3" onClick={()=>{setSelected(null);setDraft('')}}>{t('Artıq cavab verilib. Bağla','Already answered. Dismiss','Уже отвечено. Закрыть')}</button>}
     {(canAnswer||site&&state?.mine)&&(selected!==null?target:state?.mine)&&<form className="flex gap-2 border-t p-3 dark:border-gray-700" onSubmit={e=>{e.preventDefault();if(draft.trim())action(target?'resolve':'reply')}}>
       <textarea ref={composer} className="min-w-0 flex-1 rounded-xl bg-gray-100 p-3 dark:bg-gray-800" value={draft} maxLength={900} rows={2}
-        disabled={busy} placeholder={t('Mesajınızı yazın…','Write your reply…','Ваш ответ…')} onChange={e=>setDraft(e.target.value)}
+        disabled={busy} placeholder={t('Mesajınızı yazın...','Write your reply...','Ваш ответ...')} onChange={e=>setDraft(e.target.value)}
         onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}/>
-      <button className="self-center rounded-xl bg-purple-600 p-3 text-white disabled:opacity-40" disabled={!draft.trim()||busy||failed} aria-label={t('Göndər','Send','Отправить')}><Send size={20}/></button>
+      <button className={s.send} disabled={!draft.trim()||busy||failed} aria-label={t('Göndər','Send','Отправить')}><Send size={20}/></button>
     </form>}
     </div>
     <CustomerPanel path={path} t={t} workspace={state?.workspace} control={!!state?.mine} busy={busy||failed}

@@ -110,17 +110,17 @@ function WidgetInbox() {
     selectConversation(null);
   };
 
-  // Mobile: show chat when conversation selected, otherwise show list
-  const showChatOnMobile = !!activeConversation;
+  // Show chat when conversation selected, otherwise show list
+  const threadOpen = !!activeConversation;
 
   return (
     <div className="flex h-full">
       {/* Left sidebar - Conversation list */}
       <div
         className={cn(
-          'w-full md:w-80 flex-shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col',
-          // On mobile: hide when chat is active
-          showChatOnMobile ? 'hidden md:flex' : 'flex'
+          'w-full flex-shrink-0 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col',
+          // hide when chat is active
+          threadOpen ? 'hidden' : 'flex'
         )}
       >
         {/* Header */}
@@ -220,8 +220,8 @@ function WidgetInbox() {
       <div
         className={cn(
           'flex-1 min-w-0 flex flex-col',
-          // On mobile: hide when no chat selected
-          !showChatOnMobile ? 'hidden md:flex' : 'flex'
+          // hide when no chat selected
+          !threadOpen ? 'hidden' : 'flex'
         )}
       >
         <div className="flex-1 min-h-0">

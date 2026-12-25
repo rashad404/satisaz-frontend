@@ -15,13 +15,12 @@ import {
   BookOpen,
   Settings,
   Code,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
+  Workflow,
   LayoutDashboard,
   TrendingUp,
   Megaphone,
   ClipboardList,
-  Menu,
   X,
   Loader2,
   Bell,
@@ -30,7 +29,8 @@ import {
   UserCheck,
   Sparkles,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import SatisBrand from '@/components/layout/SatisBrand';
+import './workspace.css';
 
 interface WorkspaceLayoutProps {
   children: React.ReactNode;
@@ -45,7 +45,6 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
   const tenantId = Number(params.tenantId);
   const lang = params.lang as string;
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -116,7 +115,9 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
   }
 
   const saytWorkspace = String(tenantId) === (process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID || (process.env.NODE_ENV === 'development' ? '5' : ''));
-  const basePath = `/${lang}/workspaces/${tenantId}`;
+  // Middleware serves Azerbaijani workspace URLs both with and without /az.
+  const prefix = lang === 'az' && !pathname.startsWith('/az/') ? '' : '/' + lang;
+  const basePath = `${prefix}/workspaces/${tenantId}`;
 
   const navItems = [
     {
@@ -151,7 +152,7 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
     },
     {
       label: lang === 'az' ? 'Avtomatlaşdırma' : lang === 'ru' ? 'Автоматизация' : 'Automations',
-      icon: TrendingUp,
+      icon: Workflow,
       href: `${basePath}/automations`,
       adminOnly: true,
     },
@@ -241,8 +242,6 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
       <WorkspaceLayoutInner
         lang={lang}
         saytWorkspace={saytWorkspace}
-        sidebarCollapsed={sidebarCollapsed}
-        setSidebarCollapsed={setSidebarCollapsed}
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
         visibleNavItems={visibleNavItems}
@@ -259,8 +258,6 @@ export default function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
 function WorkspaceLayoutInner({
   lang,
   saytWorkspace,
-  sidebarCollapsed,
-  setSidebarCollapsed,
   mobileMenuOpen,
   setMobileMenuOpen,
   visibleNavItems,
@@ -270,8 +267,6 @@ function WorkspaceLayoutInner({
 }: {
   lang: string;
   saytWorkspace: boolean;
-  sidebarCollapsed: boolean;
-  setSidebarCollapsed: (v: boolean) => void;
   mobileMenuOpen: boolean;
   setMobileMenuOpen: (v: boolean) => void;
   visibleNavItems: Array<{ label: string; icon: any; href: string; exact?: boolean; badge?: number; adminOnly?: boolean }>;
@@ -281,7 +276,7 @@ function WorkspaceLayoutInner({
 }) {
   const t = useTranslations();
   // Get online visitors count from ChatContext
-  const { onlineVisitorsCount, pendingDraftsCount } = useChat();
+  const { tenant, activeConversation, onlineVisitorsCount, pendingDraftsCount } = useChat();
 
   // Add badge to Visitors nav item
   const navItemsWithBadge = visibleNavItems.map(item => {
@@ -294,140 +289,43 @@ function WorkspaceLayoutInner({
     return item;
   });
 
-  return (
-      <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
-        {/* Mobile menu overlay */}
-        {mobileMenuOpen && (
-          <div
-            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-        )}
-
-        {/* Sidebar */}
-        <aside
-          className={cn(
-            'fixed lg:static inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 transition-all duration-300',
-            sidebarCollapsed ? 'w-16' : 'w-64',
-            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-          )}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-gray-800">
-            {!sidebarCollapsed && (
-              <Link href={`/${lang}`} className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center">
-                  <MessageSquare className="h-5 w-5 text-white" />
-                </div>
-                <span className="font-bold text-gray-900 dark:text-white">Satis.az</span>
-              </Link>
-            )}
-
-            {/* Collapse button (desktop) */}
-            <button
-              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="hidden lg:flex p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-            >
-              {sidebarCollapsed ? (
-                <ChevronRight className="h-5 w-5" />
-              ) : (
-                <ChevronLeft className="h-5 w-5" />
-              )}
-            </button>
-
-            {/* Close button (mobile) */}
-            <button
-              onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {/* Status selector */}
-          {!saytWorkspace && !sidebarCollapsed && (
-            <div className="p-4 border-b border-gray-200 dark:border-gray-800">
-              <AgentStatusSelector />
-            </div>
-          )}
-
-          {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto p-2 space-y-1">
-            {navItemsWithBadge.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href, item.exact);
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    'flex items-center gap-3 px-3 py-2 rounded-lg transition-colors',
-                    active
-                      ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white',
-                    sidebarCollapsed && 'justify-center'
-                  )}
-                  title={sidebarCollapsed ? item.label : undefined}
-                >
-                  <Icon className="h-5 w-5 flex-shrink-0" />
-                  {!sidebarCollapsed && (
-                    <>
-                      <span className="flex-1 font-medium">{item.label}</span>
-                      {item.badge !== undefined && (
-                        <span className={cn(
-                          "px-2 py-0.5 text-xs font-medium text-white rounded-full",
-                          (item as any).badgeColor === 'green' ? 'bg-green-500' : 'bg-purple-600'
-                        )}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Back to workspaces */}
-          <div className="p-2 border-t border-gray-200 dark:border-gray-800">
-            <Link
-              href={`/${lang}/workspaces`}
-              className={cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors',
-                sidebarCollapsed && 'justify-center'
-              )}
-            >
-              <ChevronLeft className="h-5 w-5" />
-              {!sidebarCollapsed && <span>{t('ws.nav.allWorkspaces')}</span>}
-            </Link>
-            {!sidebarCollapsed && (
-              <div className="mt-2 px-3 flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
-                <span>{t('ws.nav.language')}</span>
-                <LanguageSwitcher locale={lang} />
-              </div>
-            )}
-          </div>
-        </aside>
-
-        {/* Main content */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* Mobile header - minimal, just menu button */}
-          <header className="lg:hidden flex items-center h-12 px-3 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-            <button
-              onClick={() => setMobileMenuOpen(true)}
-              className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            {!saytWorkspace && <AgentStatusSelector />}
-          </header>
-
-          {/* Page content */}
-          <main className="flex-1 overflow-hidden">
-            {children}
-          </main>
-        </div>
+  const inThread=isActive(basePath+'/inbox',true)&&!!activeConversation
+  const text=(az:string,en:string,ru:string)=>lang==='az'?az:lang==='ru'?ru:en
+  useEffect(()=>{
+    if(!mobileMenuOpen)return
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileMenuOpen(false)}
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
+  },[mobileMenuOpen,setMobileMenuOpen])
+  const navLink=(item:typeof navItemsWithBadge[number])=>{
+    const Icon=item.icon
+    return <Link key={item.href} href={item.href} aria-current={isActive(item.href,item.exact)?'page':undefined}
+      onClick={()=>setMobileMenuOpen(false)}>
+      <Icon size={18}/>{item.label}{!!item.badge&&<b>{item.badge}</b>}
+    </Link>
+  }
+  const primary=navItemsWithBadge.filter(item=>!['team','profile','settings','notifications'].some(key=>item.href===basePath+'/'+key)).slice(0,5)
+  return <div className="satis-app">
+    {!inThread&&<header className="satis-top">
+      <Link href={'/'+lang}><SatisBrand/></Link>
+      <nav>{primary.map(navLink)}</nav>
+      <div className="satis-utilities">
+        {!saytWorkspace&&<AgentStatusSelector/>}
+        <Link href={basePath+'/notifications'} aria-label={t('ws.nav.myNotifications')}><Bell size={19}/></Link>
+        <button type="button" aria-expanded={mobileMenuOpen} aria-controls="workspace-menu"
+          onClick={()=>setMobileMenuOpen(!mobileMenuOpen)}>
+          <span>{tenant?.name||t('ws.nav.allWorkspaces')}</span>{mobileMenuOpen?<X size={18}/>:<ChevronDown size={16}/>}
+        </button>
       </div>
-  );
+      {mobileMenuOpen&&<>
+        <button className="satis-dismiss" aria-label={text('Bağla','Close','Закрыть')} onClick={()=>setMobileMenuOpen(false)}/>
+        <div className="satis-menu" id="workspace-menu">
+          <Link href={'/'+lang+'/workspaces'}><LayoutDashboard size={17}/>{t('ws.nav.allWorkspaces')}</Link>
+          <nav>{navItemsWithBadge.map(navLink)}</nav>
+          <div>{t('ws.nav.language')}<LanguageSwitcher locale={lang}/></div>
+        </div>
+      </>}
+    </header>}
+    <main className="satis-main">{children}</main>
+  </div>
 }

@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict')
 const tenant=Number(process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID||5)
 const {chromium}=require('playwright')
-const origin='http://127.0.0.1:3113'
+const host=require('../components/chat/localOrigins.mjs').localHost(process.env.SAYTAZ_HOST)
+const origin='http://'+host+':3113'
 const now=Date.now()
 function thread(id,name,box,subject,content,waiting=false){
  const at=new Date(now-id*65000).toISOString()
@@ -19,13 +20,13 @@ const rows=[
  thread(1,'Leyla Əliyeva','support','Hosting renewal','Can I renew for another year?',true),
  thread(2,'Murad Abbasov',null,'','The Starter plan includes five mailboxes.'),
  thread(3,'Aysu Quliyeva','sales','Business email for our team','We need ten mailboxes.',true),
- thread(4,'Elvin Vəliyev','support','Domain transfer','We received your documents.')
+ {...thread(4,'Elvin Vəliyev','support','Domain transfer','We received your documents.'),pending_questions:1,overdue:true}
 ]
 ;(async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
+ const browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--unsafely-treat-insecure-origin-as-secure='+origin]})
  try{
- for(const width of [1360,390]){
-  const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===390?'dark':'light'})
+ for(const width of [1440,375]){
+  const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===375?'dark':'light'})
   p.setDefaultTimeout(8500)
   const errors=[]
   let answered=false,approved=0,prepared=0
@@ -34,7 +35,8 @@ const rows=[
   await p.route('**/*',r=>{
    const req=r.request(),url=new URL(req.url()),path=url.pathname
    if(url.origin===origin&&req.method()==='GET')return r.continue()
-   if(url.hostname!=='127.0.0.1')return r.abort()
+   if(url.hostname==='fonts.googleapis.com')return r.fulfill({contentType:'text/css',body:''})
+   if(url.hostname!==host)return r.abort()
    const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Credentials':'true'}
    if(req.method()==='OPTIONS')return r.fulfill({headers:{...headers,'Access-Control-Allow-Headers':'authorization,content-type,accept,x-requested-with'},status:204})
    const reply=data=>r.fulfill({headers,json:{status:'success',data}})
@@ -74,8 +76,11 @@ const rows=[
   const btn=name=>p.getByRole('button',{name,exact:true})
   const person=name=>p.getByRole('button',{name:new RegExp(name)})
   await person('Leyla').waitFor()
+  const order=await p.getByRole('button',{name:/Leyla|Murad|Aysu|Elvin/}).allTextContents()
+  assert.ok(order.findIndex(row=>row.includes('Leyla'))<order.findIndex(row=>row.includes('Elvin')))
   assert.match(await person('Fresh chat').locator('time').getAttribute('title'),/22:13 Baku/)
   assert.equal(await person('No date').locator('time').count(),0)
+  if(process.env.PREVIEW_DIR)await p.addStyleTag({content:'nextjs-portal{display:none!important}'})
   if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-list-'+width+'.png'})
   await btn('Needs reply').click()
   await btn('Re-evaluate all pending questions').click()
@@ -94,11 +99,16 @@ const rows=[
   await p.locator('a[href$="/admin/users/92"]').waitFor()
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-inbox-'+width+'.png'})
-  if(width===390)await p.locator('button:has(svg.lucide-arrow-left)').last().click()
+  assert(!await p.getByRole('searchbox').isVisible())
+  await btn('Back to conversations').click()
+  assert.equal(await p.getByRole('searchbox').inputValue(),'Hosting')
   await p.getByRole('searchbox').fill('')
   await btn('Aysel').first().click()
   await person('Murad').click()
   await btn('Take over').waitFor()
+  assert(!await p.getByRole('searchbox').isVisible())
+  assert.equal(await p.getByRole('link',{name:'Dashboard'}).count(),0)
+  assert.equal((await btn('Back to conversations').boundingBox()).y<80,true)
   await btn('Ask Aysel again').last().click()
   await btn('Regenerate').click()
   await dialog.locator('textarea').fill('Updated answer')
@@ -114,6 +124,25 @@ const rows=[
   assert(answered)
 
   assert(await btn('Take over').isVisible())
+  await btn('Back to conversations').click()
+  await person('Murad').waitFor()
+  if(width===375)await p.locator('[aria-controls="workspace-menu"]').click()
+  await p.getByRole('link',{name:'Dashboard',exact:true}).click()
+  await p.getByRole('link',{name:/Reply to the next message/}).click()
+  await btn('Back to conversations').waitFor()
+  assert.equal(await p.locator('.satis-top').count(),0)
+  await btn('Back to conversations').click()
+
+  await p.goto(origin+'/workspaces/'+tenant+'/inbox',{waitUntil:'domcontentloaded',timeout:30000})
+  await person('Murad').click()
+  await btn('Söhbətlərə qayıt').waitFor()
+  assert.equal(await p.locator('.satis-top').count(),0,'Azerbaijani URL must also hide navigation')
+  await p.goto(origin+'/en',{waitUntil:'domcontentloaded',timeout:30000})
+  await p.getByRole('button',{name:/Solo/}).click()
+  await p.getByText(/If you work solo/).waitFor()
+  await p.getByRole('button',{name:/Team 10/}).click()
+  await p.getByText(/For your team/).waitFor()
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   assert.deepEqual(errors,[])
   console.log(width,'filtered inbox, email account, search and Aysel takeover control passed')
   await p.close()

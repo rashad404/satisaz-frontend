@@ -184,11 +184,12 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes, compactMa
     <div className={mail?s.mailStart:"flex items-center justify-between p-3 sm:p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"}>
       {/* Left: Back button (mobile) + Visitor info */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-        {/* Back button - mobile only */}
+        {/* Back to the inbox */}
         {onBack && (
           <button
             onClick={onBack}
-            className="md:hidden p-2 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors flex-shrink-0"
+            aria-label={lang==='az'?'Söhbətlərə qayıt':lang==='ru'?'К списку чатов':'Back to conversations'}
+            className="p-2 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors flex-shrink-0"
           >
             <ArrowLeft className="h-5 w-5 text-gray-700 dark:text-gray-300" />
           </button>
