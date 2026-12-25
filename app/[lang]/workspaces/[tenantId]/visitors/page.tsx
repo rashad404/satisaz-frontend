@@ -510,7 +510,7 @@ export default function VisitorsPage() {
       {/* Start Chat Modal */}
       {showStartChat && selectedVisitor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setShowStartChat(false)} />
+          <div className="absolute inset-0 bg-black/50 cursor-pointer" onClick={() => setShowStartChat(false)} />
           <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-md p-6 m-4">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-medium text-gray-900 dark:text-white">

@@ -184,11 +184,12 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes, compactMa
     <div className={mail?s.mailStart:"flex items-center justify-between p-3 sm:p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"}>
       {/* Left: Back button (mobile) + Visitor info */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-        {/* Back button - mobile only */}
+        {/* Back to the inbox */}
         {onBack && (
           <button
             onClick={onBack}
-            className="md:hidden p-2 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors flex-shrink-0"
+            aria-label={lang==='az'?'Söhbətlərə qayıt':lang==='ru'?'К списку чатов':'Back to conversations'}
+            className="p-2 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors flex-shrink-0"
           >
             <ArrowLeft className="h-5 w-5 text-gray-700 dark:text-gray-300" />
           </button>
@@ -340,7 +341,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes, compactMa
 
             {showMenu && (
               <>
-                <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)} />
+                <div className="fixed inset-0 z-10 cursor-pointer" onClick={() => setShowMenu(false)} />
                 <div className="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-20">
                   <button
                     onClick={() => {
@@ -384,7 +385,7 @@ export function ConversationHeader({ onBack, showNotes, onToggleNotes, compactMa
       {/* Transfer Modal */}
       {showTransferModal && (
         <>
-          <div className="fixed inset-0 bg-black/50 z-40" onClick={() => setShowTransferModal(false)} />
+          <div className="fixed inset-0 bg-black/50 z-40 cursor-pointer" onClick={() => setShowTransferModal(false)} />
           <div className="fixed inset-4 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 flex items-center justify-center z-50">
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full sm:max-w-md max-h-full overflow-auto p-5 sm:p-6">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{t('transferTitle')}</h3>

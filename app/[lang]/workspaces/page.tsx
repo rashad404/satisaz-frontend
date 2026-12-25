@@ -11,8 +11,11 @@ import {
   Plus,
   ArrowRight,
   Loader2,
-  Home,
+
 } from 'lucide-react';
+import SatisBrand from '@/components/layout/SatisBrand'
+import { LanguageSwitcher } from '@/components/ui/language-switcher'
+import './[tenantId]/workspace.css'
 import { cn } from '@/lib/utils';
 
 export default function WorkspacesPage() {
@@ -74,48 +77,22 @@ export default function WorkspacesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      {/* Header */}
-      <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-        <div className="max-w-6xl mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Link
-                href={`/${lang}`}
-                className="w-10 h-10 rounded-xl bg-purple-600 hover:bg-purple-700 flex items-center justify-center transition-colors"
-                title={t('backToHome')}
-              >
-                <MessageSquare className="h-6 w-6 text-white" />
-              </Link>
-              <div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/${lang}`}
-                    className="text-sm text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 flex items-center gap-1"
-                  >
-                    <Home className="h-3.5 w-3.5" />
-                    {t('home')}
-                  </Link>
-                  <span className="text-gray-300 dark:text-gray-600">/</span>
-                  <span className="text-sm text-gray-700 dark:text-gray-300">{t('title')}</span>
-                </div>
-                <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('title')}</h1>
-              </div>
-            </div>
-
+    <div className="satis-picker min-h-screen">
+      <header className="satis-top">
+        <Link href={'/'+lang} title={t('backToHome')}><SatisBrand/></Link>
+        <div className="ml-auto"><LanguageSwitcher locale={lang}/></div>
+      </header>
+      <main className="max-w-6xl mx-auto px-4 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <h1 className="text-3xl md:text-4xl font-semibold">{t('title')}</h1>
             <button
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-3 text-sm bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
             >
               <Plus className="h-4 w-4" />
               {t('newWorkspace')}
             </button>
-          </div>
         </div>
-      </header>
-
-      {/* Content */}
-      <main className="max-w-6xl mx-auto px-4 py-8">
         {workspaces.length === 0 ? (
           <div className="text-center py-16">
             <div className="w-16 h-16 rounded-full bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center mx-auto mb-4">
@@ -185,7 +162,7 @@ function WorkspaceCard({ workspace, lang }: WorkspaceCardProps) {
     >
       <div className="flex items-start justify-between mb-4">
         <div className="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center">
-          <MessageSquare className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+          <span className="text-xl font-semibold text-purple-700 dark:text-purple-300">{workspace.name.slice(0,1).toLocaleUpperCase(lang)}</span>
         </div>
         <span
           className={cn(
@@ -260,7 +237,7 @@ function CreateWorkspaceModal({ lang, onClose, onCreated }: CreateWorkspaceModal
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/50 z-40 cursor-pointer" onClick={onClose} />
       <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full p-6">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">

@@ -3,34 +3,21 @@
 import {useEffect,useRef,useState} from 'react'
 import {useLocale} from 'next-intl'
 import {usePathname,useRouter,useSearchParams} from 'next/navigation'
-import {Inbox,Mail,MessageCircle,Reply,Search,Volume2,VolumeX,X,RefreshCw} from 'lucide-react'
+import {Mail,MessageCircle,Reply,Search,Volume2,VolumeX,X,RefreshCw} from 'lucide-react'
 import {useChat} from '@/contexts/ChatContext'
-import type {Conversation,DeskTab,InboxTab} from '@/lib/types/chat'
+import {activityTime,needsReply} from './inboxOrder'
+import type {DeskTab,InboxTab} from '@/lib/types/chat'
 import {AnswerReview} from './AnswerReview'
+import {inboxAnswer} from './privateReferences'
 import {ChatWindow} from './ChatWindow'
 import s from './SaytInbox.module.css'
 
 const channels:DeskTab[]=['desk','desk_email','desk_web']
-// conversation.new can arrive before either the first message or updated_at.
-function activityTime(c:Conversation){
-  for(const raw of [c.last_message?.created_at,c.updated_at,c.created_at]){
-    if(!raw)continue
-    const time=Date.parse(raw)
-    if(Number.isFinite(time))return time
-  }
-  return null
-}
-function needsReply(c:Conversation){
-  if(c.status!=='closed'&&c.pending_questions)return true
-  return c.status!=='closed' && c.last_message?.sender_type==='visitor'
-    && (c.metadata?.channel==='email'||c.handler_type==='human')
-}
-
 export function SaytInbox(){
   const lang=useLocale()
   const t=(az:string,en:string,ru:string)=>lang==='az'?az:lang==='ru'?ru:en
   const router=useRouter(),path=usePathname(),params=useSearchParams()
-  const {tenant,activeConversation:active,conversations,isLoadingMessages,isLoadingConversations,conversationError,
+  const {tenant,activeConversation:active,conversations,isLoadingConversations,conversationError,
     selectConversation,setConversationTab,setConversationSearch,loadConversations,
     loadMoreConversations,hasMoreConversations,isMuted,toggleMute,messages}=useChat()
   const [channel,setChannel]=useState<DeskTab>(params.get('tab')==='aysel'?'desk_web':'desk')
@@ -75,19 +62,19 @@ export function SaytInbox(){
   const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',hour:'2-digit',minute:'2-digit'})
   const stamp=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',day:'numeric',month:'short',year:'numeric'})
   const today=stamp.format(new Date())
-  const first=rows.find(needsReply)
-  return <div className={s.inbox} data-open={!!active||isLoadingMessages}>
+  const back=()=>selectConversation(null)
+  return <div className={s.inbox} data-open={!!active}>
     <section className={s.list}>
       <header className={s.head}>
         <div className={s.title}>
           <h1>{t('Gələnlər','Inbox','Входящие')}</h1>
           <button className={s.icon} title={mute} aria-label={mute} onClick={toggleMute}>{isMuted?<VolumeX size={18}/>:<Volume2 size={18}/>}</button>
           <button className={s.icon} aria-label={t('Yenilə','Refresh','Обновить')} disabled={isLoadingConversations} onClick={()=>loadConversations()}><RefreshCw size={17} className={isLoadingConversations?'animate-spin':''}/></button>
-        </div>
         <label className={s.search}><Search size={17}/>
           <input type="search" value={query} maxLength={100} aria-label={t('Axtar','Search','Поиск')}
             placeholder={t('Ad, e-poçt və ya mövzu','Name, email or subject','Имя, почта или тема')} onChange={e=>setQuery(e.target.value)}/>
         </label>
+        </div>
         <div className={s.filters}>
           <div className={s.tabs}>{channels.map(k=><button key={k} aria-pressed={k===channel} onClick={()=>setChannel(k)}>{labels[k]}</button>)}</div>
           <button className={s.waiting} aria-pressed={pending} onClick={()=>setPending(!pending)}>{pending?<X size={14}/>:<Reply size={14}/>}{waiting}</button>
@@ -98,6 +85,7 @@ export function SaytInbox(){
         {conversationError&&<div role="alert" className="p-4">{t('Mesajları yükləmək olmadı.','Could not load conversations.','Не удалось загрузить сообщения.')}</div>}
         {rows.map(c=>{
           const web=c.metadata?.channel==='aysel'
+          const snippet=c.last_message?.content?.trim().split('\n')[0] || ''
           const sales=c.metadata?.mailbox==='sales@sayt.az'
           const name=c.visitor?.name||c.visitor?.email||t('Ziyarətçi','Visitor','Посетитель')
           const when=activityTime(c)
@@ -106,22 +94,27 @@ export function SaytInbox(){
           const status=c.status==='closed'?t('Bağlı','Closed','Закрыто'):due?(c.overdue?t('Gecikir','Overdue','Просрочено')+' · '+c.pending_questions:c.pending_questions?waiting+' · '+c.pending_questions:waiting):
             web?(c.handler_type==='human'?c.assigned_agent?.name||t('Komanda','Team','Команда'):t('Aysel cavab verir','Handled by Aysel','Отвечает Айсель')):
             t('Cavab verilib','Replied','Отвечено')
+          const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase(lang)
           return <button key={c.id} className={s.row} aria-current={active?.id===c.id} onClick={()=>selectConversation(c.id)}>
-            <span className={s.person}>{!!c.unread_count&&<i className={s.dot}/>}<strong>{name}</strong>
-              {when!==null&&<time title={day+' · '+clock.format(when)+' Baku'}>{day===today?clock.format(when):day.slice(0,-5)}</time>}</span>
-            {!web&&<span className={s.subject}>{String(c.metadata?.subject||t('Mövzusuz','No subject','Без темы'))}</span>}
-            <span className={s.snippet}>{c.last_message?.content?.trim().split('\n')[0]}</span>
+            <span aria-hidden="true" className={s.avatar} data-tone={c.id%5}>{initials}</span>
+            <span className={s.person}>{!!c.unread_count&&<i className={s.dot}/>}<strong>{name}</strong>{web&&<small>#{c.id}</small>}</span>
+              {when!==null&&<time dateTime={new Date(when).toISOString()} title={day+' · '+clock.format(when)+' Baku'}>
+                {clock.format(when)}{day!==today&&<small>{day.slice(0,-5)}</small>}
+              </time>}
+            <span className={s.preview}>{!web&&<span className={s.subject}>{String(c.metadata?.subject||t('Mövzusuz','No subject','Без темы'))}</span>}
+            <span className={s.snippet}>{web&&c.last_message?.sender_type==='ai'?inboxAnswer(snippet,lang):snippet}</span></span>
             <span className={s.meta}>
               <span className={s.tag} data-channel={web?'web':sales?'sales':'support'}>
                 {web?<MessageCircle size={13}/>:<Mail size={13}/>}
                 {web?'Aysel':sales?t('Satış','Sales','Продажи'):t('Dəstək','Support','Поддержка')}
               </span>
-              <span className={c.overdue?s.overdue:due?s.due:undefined}>{status}</span>
+            </span>
+              <span className={s.status}><span className={c.overdue?s.overdue:due?s.due:undefined}>{status}</span>
             </span>
           </button>
         })}
         {!rows.length&&!conversationError&&<div className={s.empty} role="status">
-          {isLoadingConversations?t('Yüklənir…','Loading…','Загрузка…'):query?t('Nəticə tapılmadı','No matches','Ничего не найдено'):
+          {isLoadingConversations?t('Yüklənir...','Loading...','Загрузка...'):query?t('Nəticə tapılmadı','No matches','Ничего не найдено'):
             pending?t('Cavab gözləyən yoxdur','No replies needed','Нет ожидающих ответа'):t('Hələ mesaj yoxdur','No messages yet','Сообщений пока нет')}
         </div>}
         {hasMoreConversations&&<button className={s.more} disabled={more||isLoadingConversations} onClick={async()=>{
@@ -129,12 +122,8 @@ export function SaytInbox(){
         }}>{t('Daha çox göstər','Load more','Показать ещё')}</button>}
       </div>
     </section>
-    <section className={s.detail}>
-      {active?<ChatWindow compactMail onBack={()=>selectConversation(null)}/>:<div className={s.empty}>
-        <Inbox size={36} strokeWidth={1.5}/>
-        <strong>{isLoadingMessages?t('Yüklənir…','Loading…','Загрузка…'):t('Söhbəti seçin','Select a conversation','Выберите переписку')}</strong>
-        {!isLoadingMessages&&first&&<button onClick={()=>selectConversation(first.id)}>{t('Cavab gözləyən mesajı aç','Open a message awaiting reply','Открыть ожидающее сообщение')}</button>}
-      </div>}
-    </section>
+    {active&&<section className={s.detail}>
+      <ChatWindow compactMail onBack={back}/>
+    </section>}
   </div>
 }

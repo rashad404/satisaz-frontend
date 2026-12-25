@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "NODE_NO_WARNINGS=1 next dev",
+    "prebuild": "node scripts/check-panel-contract.mjs",
     "build": "next build",
+    "prebuild:production": "npm run prebuild",
     "build:production": "cp .env.production .env.local && next build",
     "start": "next start",
     "lint": "next lint"

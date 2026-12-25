@@ -91,3 +91,32 @@ test('an assisted order only invokes the matching signed checkout',async()=>{
  assert.equal(await site.apply(command,{signed:true,order:{reference:'current'}}),true)
  assert.equal(submitted,1)
 })
+
+test('agent SDK binds direct actions to live control and keeps targeting separate',async()=>{
+ const {agentView}=await import('../public/sdk/standard.mjs')
+ const origin='https://desk.example',sent=[]
+ let receive,controls,point
+ globalThis.window={addEventListener:(_,fn)=>receive=fn,removeEventListener:()=>{}}
+ globalThis.parent={postMessage:msg=>sent.push(msg)}
+ try{
+  const link=agentView(origin,(_,pick,actions)=>{point=pick;controls=actions})
+  const update=flags=>receive({origin,source:parent,data:{protocol:'satis.workspace.v1',type:'state',
+   value:{panel:{targets:['price']},revision:4,...flags}}})
+  update({})
+  assert.equal(controls.open('details'),false)
+  update({control:true})
+  const old=controls
+  assert.equal(controls.open('details'),true)
+  assert.equal(controls.invoke('filter','garden'),false)
+  update({control:true})
+  assert.equal(controls.invoke('filter','garden'),true)
+  assert.deepEqual(sent.at(-1).value,{revision:4,command:{type:'invoke',target:'filter',text:'garden'}})
+  update({control:true,pointing:true})
+  assert.equal(controls.open('details'),false)
+  point('price')
+  assert.equal(sent.at(-1).type,'target')
+  update({control:false})
+  assert.equal(old.open('details'),false)
+  link.close()
+ }finally{delete globalThis.parent;delete globalThis.window}
+})

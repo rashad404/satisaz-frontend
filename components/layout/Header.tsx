@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from '@/lib/navigation';
 import { useRouter, usePathname } from 'next/navigation';
-import { Menu, X, MessageSquare, User, LogOut } from 'lucide-react';
+import { Menu, X, User, LogOut } from 'lucide-react';
+import SatisBrand from './SatisBrand';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { LanguageSwitcher } from '@/components/ui/language-switcher';
 import { useTranslations } from 'next-intl';
@@ -77,20 +78,11 @@ export default function Header() {
   return (
     <>
       <header className="sticky top-0 z-50 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-        <nav className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14">
+        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2 group">
-              <div className="relative">
-                <div className="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500 via-violet-500 to-indigo-500 p-[1px] transition-transform group-hover:scale-105 duration-300">
-                  <div className="w-full h-full rounded-2xl bg-white dark:bg-gray-900 flex items-center justify-center">
-                    <div className="relative">
-                      <MessageSquare className="w-5 h-5 text-purple-600 dark:text-purple-400" strokeWidth={2} fill="none" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <span className="gradient-text text-lg font-bold">Satis.az</span>
+              <SatisBrand />
             </Link>
 
             {/* Desktop Navigation */}
@@ -98,10 +90,10 @@ export default function Header() {
               {isAuthenticated && (
                 <>
                   <Link
-                    href="/dashboard"
+                    href="/workspaces"
                     className={`text-sm font-medium transition-colors ${
-                      pathname.includes('/dashboard')
-                        ? 'text-purple-600'
+                      pathname.includes('/workspaces')
+                        ? 'text-indigo-600'
                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                     }`}
                   >
@@ -139,7 +131,7 @@ export default function Header() {
                   </button>
                   <button
                     onClick={handleLoginClick}
-                    className="px-4 py-1.5 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700 transition-colors"
+                    className="px-4 py-1.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors"
                   >
                     {t('nav.getStarted')}
                   </button>
@@ -170,7 +162,7 @@ export default function Header() {
               {isAuthenticated ? (
                 <div className="space-y-1">
                   <Link
-                    href="/dashboard"
+                    href="/workspaces"
                     className="block px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg"
                     onClick={() => setIsMenuOpen(false)}
                   >
@@ -203,7 +195,7 @@ export default function Header() {
                   </button>
                   <button
                     onClick={handleLoginClick}
-                    className="w-full text-left px-3 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 rounded-lg"
+                    className="w-full text-left px-3 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg"
                   >
                     {t('nav.getStarted')}
                   </button>

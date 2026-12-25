@@ -9,8 +9,6 @@ export function localGateway(value=process.env.SAYTAZ_HOST){
   return {
     host,
     origin:`http://${host}:3001`,
-    // 3189 is the second Sayt copy Codex runs on this Mac.
-    origins:[`http://${host}:3001`,`http://${host}:3189`],
     hosts:[...new Set(['127.0.0.1:8013',`${host}:8013`])],
   }
 }

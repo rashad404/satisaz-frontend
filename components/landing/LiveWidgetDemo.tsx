@@ -148,7 +148,7 @@ export function LiveWidgetDemo({ className }: LiveWidgetDemoProps) {
         'transition-all duration-300 mx-auto',
         device === 'mobile' ? 'max-w-[375px]' : 'max-w-3xl'
       )}>
-        <BrowserMockup url="sizinsayt.az" className="aspect-[16/10]">
+        <BrowserMockup url="sizinsayt.az" className="w-full min-h-[400px] aspect-[16/10]">
           {/* Page Content Placeholder */}
           <div className="absolute inset-0 p-4 space-y-3 bg-gray-50 dark:bg-gray-800">
             <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-3/4" />
@@ -161,7 +161,7 @@ export function LiveWidgetDemo({ className }: LiveWidgetDemoProps) {
               {/* Chat Window */}
               <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl overflow-hidden mb-3">
                 {/* Header */}
-                <div className="px-4 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-between">
+                <div className="px-4 py-3 bg-[#5040ce] text-white flex items-center justify-between">
                   <span className="font-medium">{t('chatHeader')}</span>
                   <div className="flex items-center gap-1 text-xs">
                     <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />

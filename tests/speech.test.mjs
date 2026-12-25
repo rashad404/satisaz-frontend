@@ -74,3 +74,20 @@ test('Realtime uses the configured voice and returns playable PCM WAV only for c
   assert.equal(wav.readUInt32LE(24),24000)
   assert.equal(wav.length,48)
 })
+
+test('account expiry dates are readable without weakening the phone and unresolved token checks',()=>{
+  const q=speechQueue()
+  const account={verified:true,services:{domain:{items:[{expiry:'2027-06-20'},{expiry:'2015-03-06'}]}}}
+  const line='example.com 2027-06-20, shop.example.com 2015-03-06.'
+  for(const language of ['az','en','ru']){
+    const id=q.issue(line,language,[],null,account)
+    assert.ok(id)
+    assert.match(q.take(id).text,/example\.com.*2027.*shop\.example\.com.*2015/)
+  }
+  const id=q.issue('example.az, 2027-06-20 tarixinədək.','az',[],null,account)
+  assert.match(q.take(id).text,/example nöqtə az, 20 iyun 2027/)
+  for(const value of ['[site10]','[balance]','[email]','0501234567','2027-11-22'])
+    assert.equal(q.issue('example.com '+value,'az',[],null,account),undefined)
+  assert.equal(q.issue(line,'az'),undefined)
+  assert.equal(q.issue(line,'az',[],null,{...account,verified:false}),undefined)
+})

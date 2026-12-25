@@ -1,6 +1,6 @@
 // Mutually exclusive with the standard Satis 8013 preview. No production configuration.
 import {proposeGuide} from './copilot.mjs'
-import {cleanTurn} from '../../../sayt/site-frontend/src/lib/aysel-actions.mjs'
+import {cleanTurn,hostname} from '../../../sayt/site-frontend/src/lib/aysel-actions.mjs'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {randomUUID} from 'node:crypto'
@@ -52,7 +52,7 @@ async function accountFacts(internal,ticket,requestId){
 }
 export function previewServer(client=null,record=recordRequest,internal=false,readFacts=null,inspector=null,resolve=accountFacts,voiceKey=null,speak=synthesize,recognize=transcribe,localHostValue=process.env.SAYTAZ_HOST){
   const gateway=localGateway(localHostValue)
-  const origins=internal?['https://sayt.az']:gateway.origins
+  const origins=internal?['https://sayt.az']:[gateway.origin]
   const hosts=internal?['127.0.0.1:8043']:gateway.hosts
   let active=0
   const budget=[]
@@ -185,10 +185,14 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
         const learning=conversionSummary()
         const sources=readFacts?Promise.all([readFacts(internal).catch(()=>{trace.faqUnavailable=true;return []}),
           publicKnowledge(internal,data.language).catch(()=>({}))]):Promise.resolve([[],{}])
-        let account=null
+        let account=null,domainNames=null
         if(Object.hasOwn(data,'ticket')){
           trace.stage='account'
-          try{account=await resolve(internal,data.ticket,requestId)}
+          try{
+            const {domainNames:names,...facts}=await resolve(internal,data.ticket,requestId)
+            account=facts
+            if(facts.verified===true)domainNames=names
+          }
           catch{trace.accountUnavailable=true}
           delete data.ticket
         }
@@ -203,10 +207,15 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
           if(trace.accountUnavailable)response.disposition='human'
           if(trace.recovery==='help_offered')return end(503,{status:'unavailable'},'review_unavailable')
         }
+        // Resolve once, before the inbox, speech and browser receive the answer.
+        if(domainNames&&response.status==='ready'&&typeof response.reply==='string'){
+          response.reply=response.reply.replace(/\[(site\d+)\]/g,(ref,key)=>
+            Object.hasOwn(domainNames,key)&&hostname(domainNames[key])||ref)
+        }
         if(!recheck&&voiceKey&&response.status==='ready'){
           const spokenLanguage=response.language||data.language
           response.speech=response.view==='lookup'?voices.lookup(spokenLanguage,response.lookupReplies):
-            voices.issue(response.reply,spokenLanguage,prices,response.addressName)
+            voices.issue(response.reply,spokenLanguage,prices,response.addressName,account)
           response.followUpSpeech=voices.issue(response.followUp?.text,spokenLanguage,prices)
         }
         return end(200,response)

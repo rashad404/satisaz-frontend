@@ -37,3 +37,12 @@ Visit http://127.0.0.1:3188/ and open Mina. Send a test message. Open the matchi
 ## Checks
 
 Run node --test tests/workspace-sdk.test.mjs from the frontend and the workspace-onboarding.php integration test in the guarded local Laravel test runner. Keep the Sayt SDK bundle byte-identical to public/sdk/v1.mjs. Version breaking changes under a new filename. Update the site and workspace together.
+
+### Direct controls in the embedded screen
+
+Use the same components for visitors and operators. The third argument of the agentView callback provides controls for the current revision. Bind them on every update. See the [property example](example/site.mjs).
+
+- Use `controls.enabled` for editable controls. Call `controls.open(componentId)` for navigation and `controls.invoke(actionId)` for a registered reversible action.
+- For a non-sensitive draft, debounce the operator input and call `controls.invoke(actionId, text)`. Text must be nonblank and at most 220 characters. The corresponding customer action receives the text and must validate it for that field. Register a separate clear action if needed. Never publish the customer's input in the panel.
+- In target selection mode, `controls.pointing` is true. Call the second callback argument with a visible target ID. The operator can then choose an arrow, a highlight or a tip in the inbox.
+- A true return value means the frame requested an action. Wait for the customer acknowledgement before showing success. Refresh controls on each state update and close the bridge when the view unmounts.

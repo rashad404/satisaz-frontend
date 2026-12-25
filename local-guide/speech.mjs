@@ -8,6 +8,19 @@ const lookupText={
   ru:{available:'Домен свободен.',taken:'Домен уже зарегистрирован.',unknown:'Не удалось определить доступность домена.',limited:'Слишком много запросов. Попробуйте позже.',failed:'Не удалось проверить домен.'}
 }
 
+function formatExpiryDates(reply,language,account){
+  if(!account?.verified||!reply||!['az','en','ru'].includes(language))return reply
+  const rows=Object.values(account.services||{}).flatMap(group=>group?.items||[])
+  const dates=new Set(rows.map(row=>row.expiry))
+  return reply.replace(/\b\d{4}-\d{2}-\d{2}\b/g,value=>{
+    // Only verified expiry dates may be formatted before the phone-number check.
+    if (!dates.has(value)) return value
+    const date = new Date(value+'T00:00:00Z')
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value) return value
+    return date.toLocaleDateString(language,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+  })
+}
+
 // Only approved draft text enters this queue. The browser cannot submit arbitrary speech.
 export function speechQueue(now=Date.now){
   const entries=new Map()
@@ -23,12 +36,12 @@ export function speechQueue(now=Date.now){
     lookup(language,replies){
       if(Object.hasOwn(lookupText,language))return reserve({lookup:true,language,replies})
     },
-    issue(reply,language,prices=[],addressName){
+    issue(reply,language,prices=[],addressName,account){
       prune()
       if(!Array.isArray(prices)||prices.length>128)return
       // Use the same verified, reviewer-approved spelling as the chat renderer.
       const name=addressName||'[addressName]'
-      const text=reply?.replaceAll('[addressName]',name)
+      const text=formatExpiryDates(reply,language,account)?.replaceAll('[addressName]',()=>name)
         .replace(/\[p(\d+)\]/g,(ref,i)=>{
           const price=prices[i]
           return Number.isFinite(price)&&price>=0&&price<1000000?price+(language==='az'?' manat':' AZN'):ref

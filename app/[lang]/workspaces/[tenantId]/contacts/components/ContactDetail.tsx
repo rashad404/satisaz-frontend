@@ -237,7 +237,7 @@ export function ContactDetail({ contact, tenantId, onClose, onUpdated, onDeleted
       {/* Delete Confirmation */}
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setConfirmDelete(false)} />
+          <div className="absolute inset-0 bg-black/50 cursor-pointer" onClick={() => setConfirmDelete(false)} />
           <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-sm p-6 m-4">
             <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">{t('deleteTitle')}</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">

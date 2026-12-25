@@ -36,7 +36,7 @@ createServer(async(req,res)=>{
   res.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Property demo</title>
   <style>body{font:17px system-ui;color:#172e34;background:#f3f4ef;margin:7%}article{background:white;padding:20px;border-radius:15px}button,input{font:inherit;padding:9px;border:1px solid #aaa;border-radius:8px;margin:4px}</style>
   <h1>Properties</h1><article><h2></h2><strong id="price"></strong><p id="tour">Viewing by appointment</p></article>
-  <section id="chat"></section><script type="module">
+  <button id="details">Apartment details</button><button id="next">Next property</button><section id="chat"></section><script type="module">
   import {install,agentView} from '/standard.mjs'
   let component='listings',selection='a'
   const render=()=>{
@@ -45,12 +45,28 @@ createServer(async(req,res)=>{
     document.querySelector('#price').textContent=selection==='a'?'180,000 AZN':'235,000 AZN'
   }
   render()
-  if(location.pathname==='/agent')agentView('${desk}',panel=>{({component,selection}=panel);render()})
-  else install({endpoint:'/relay',mount:document.getElementById('chat'),assistant:'${manifest.assistant}',
+  const details=document.getElementById('details'),next=document.getElementById('next')
+  const openDetails=()=>{component='details';render()}
+  const nextProperty=()=>{selection=selection==='a'?'b':'a';render()}
+  if(location.pathname==='/agent'){
+    details.disabled=next.disabled=true
+    agentView('${desk}',(panel,pick,controls)=>{
+      ;({component,selection}=panel)
+      render()
+      details.disabled=next.disabled=!controls.enabled
+      details.onclick=()=>controls.open('details')
+      next.onclick=()=>controls.invoke('nextProperty')
+      for(const key of ['price','tour'])document.getElementById(key).onclick=()=>pick(key)
+    })
+  }else{
+    details.onclick=openDetails
+    next.onclick=nextProperty
+    install({endpoint:'/relay',mount:document.getElementById('chat'),assistant:'${manifest.assistant}',
     current:()=>({component,step:'browse',selection}),
-    components:{listings:()=>{component='listings';render()},details:()=>{component='details';render()}},
+    components:{listings:()=>{component='listings';render()},details:openDetails},
     targets:{price:()=>document.getElementById('price'),tour:()=>document.getElementById('tour')},
-    actions:{nextProperty:()=>{selection=selection==='a'?'b':'a';render()}}})
+    actions:{nextProperty}})
+  }
   </script>`)
  }catch{res.writeHead(400);res.end()}
 }).listen(3188,'127.0.0.1')

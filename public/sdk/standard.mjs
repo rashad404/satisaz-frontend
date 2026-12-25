@@ -12,7 +12,7 @@ export function install({endpoint,components,targets,actions={},current,mount,sp
  for(const [name,open] of Object.entries(components))site.registerComponent(name,open)
  for(const [name,run] of Object.entries(actions))site.registerAction(name,run)
  site.registerAction('open',cmd=>site.component(cmd.target)?.()??Object.hasOwn(components,cmd.target))
- site.registerAction('invoke',cmd=>Object.hasOwn(actions,cmd.target)&&actions[cmd.target]())
+ site.registerAction('invoke',cmd=>Object.hasOwn(actions,cmd.target)&&actions[cmd.target](cmd.text))
  const clear=()=>{tip?.remove();tip=null}
  site.registerAction('clear',clear)
  for(const type of ['highlight','arrow','lift','bubble'])site.registerAction(type,cmd=>{
@@ -102,9 +102,25 @@ export function install({endpoint,components,targets,actions={},current,mount,sp
 }
 
 export function agentView(satisOrigin,render){
+ let current
  const link=connectFrame(parent,satisOrigin,(type,value)=>{
-   if(type==='state')render(value.panel,key=>link.send('target',{revision:value.revision,value:key}))
+   if(type!=='state'||!value?.panel)return
+   current=value
+   const {panel,revision,control,pointing}=value
+   const pick=key=>{
+     if(current===value&&panel.targets?.includes(key))link.send('target',{revision,value:key})
+   }
+   let sent=false
+   const send=(type,target,text)=>{
+     if(current!==value||!control||pointing||sent)return false
+     if(typeof target!=='string'||!target||text!==undefined&&(typeof text!=='string'||!text.trim()||text.length>220))return false
+     sent=true
+     link.send('guide',{revision,command:text===undefined?{type,target}:{type,target,text}})
+     return true
+   }
+   render(panel,pick,{enabled:!!control&&!pointing,pointing:!!pointing,
+     open:key=>send('open',key),invoke:(key,text)=>send('invoke',key,text)})
  })
  link.send('ready',{})
- return link
+ return {send:link.send,close(){current=null;link.close()}}
 }

@@ -1,0 +1,37 @@
+{
+    "protocol": "satis.workspace.v1",
+    "validation": "0ff4bdb023c365d4b5a9052859a0739b33122125b184b61b4e4b3175b52aeda1",
+    "fields": [
+        "availability",
+        "calculator",
+        "cart",
+        "checkout",
+        "component",
+        "cycle",
+        "domain",
+        "domainInput",
+        "extension",
+        "funding",
+        "language",
+        "order",
+        "plan",
+        "prices",
+        "signed",
+        "step",
+        "suffix",
+        "targets",
+        "theme",
+        "years"
+    ],
+    "components": [
+        "chat",
+        "domain",
+        "hosting",
+        "email",
+        "support",
+        "account",
+        "website",
+        "other",
+        "cart"
+    ]
+}

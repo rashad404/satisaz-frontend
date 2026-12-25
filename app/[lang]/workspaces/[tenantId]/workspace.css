@@ -1,0 +1,78 @@
+.satis-app,.satis-picker{
+ --paper:#fff;--canvas:#f5f6fa;--ink:#181d33;--quiet:#606980;--edge:#e2e5ed;--action:#5040ce;--tint:#efedff;
+ --color-purple-600:#5342d9;--color-purple-700:#4435ba;--color-purple-100:#e9e7ff;--color-purple-50:#f4f3ff;
+ --color-gray-50:var(--canvas);--color-gray-200:var(--edge);--color-gray-500:var(--quiet);
+ background:var(--canvas);color:var(--ink);font-family:Satis,system-ui,sans-serif
+}
+.dark :is(.satis-app,.satis-picker){--paper:#161b2b;--canvas:#0f1220;--ink:#f0f2ff;--quiet:#adb5cd;--edge:#30384c;--action:#b5aeff;--tint:#2b2852}
+.satis-app{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.satis-main{min-width:0;min-height:0;flex:1;overflow:auto}
+.satis-top,.satis-top nav,.satis-top a,.satis-utilities,.satis-utilities>button,.satis-menu>div{display:flex;align-items:center}
+.satis-top{position:relative;z-index:35;background:var(--paper);border-bottom:1px solid var(--edge);min-height:68px;gap:clamp(20px,4vw,74px);padding:0 clamp(16px,3vw,54px);font-size:14px}
+.satis-top>nav{gap:5px;min-width:0;overflow:auto}
+.satis-top nav a,.satis-menu>a,.satis-utilities>a,.satis-utilities>button{gap:9px;color:var(--quiet);padding:10px 13px;white-space:nowrap;border-radius:10px;min-height:42px;font-weight:500}
+.satis-top nav a:hover,.satis-menu>a:hover,.satis-utilities>a:hover,.satis-utilities>button:hover{background:var(--canvas);color:var(--ink)}
+.satis-top nav a[aria-current]{background:var(--tint);color:var(--action)}
+.satis-top nav b{background:var(--action);color:var(--paper);border-radius:9px;padding:1px 6px;font-size:12px}
+.satis-utilities{margin-left:auto;gap:6px;min-width:0}
+.satis-utilities>button{background:var(--canvas);color:var(--ink);min-width:0}
+.satis-utilities>button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:165px}
+.satis-utilities>button svg{flex:none}
+.satis-dismiss{position:fixed;inset:0;cursor:pointer}
+.satis-menu{position:absolute;right:2.5vw;top:calc(100% - 4px);width:min(320px,95vw);padding:10px;background:var(--paper);border:1px solid var(--edge);border-radius:18px;box-shadow:0 14px 60px #171a3826}
+.satis-menu nav{flex-direction:column;align-items:stretch;max-height:calc(100dvh - 220px);overflow:auto;border-block:1px solid var(--edge);padding:6px 0;margin:4px 0}
+.satis-menu>div{justify-content:space-between;padding:0 12px;color:var(--quiet)}
+.satis-menu>div>div>div{bottom:100%;top:auto}
+.satis-main :is(.bg-white,.dark\:bg-gray-900).rounded-xl.border,.satis-picker .rounded-xl.border{border-radius:16px;box-shadow:0 2px 4px #1b224006}
+.satis-main .salesdesk h1{letter-spacing:-.04em}
+.satis-app :focus-visible{outline:3px solid #8176ef;outline-offset:2px}
+@media(max-width:1150px){
+ .satis-top>nav{display:none}
+ .satis-top{min-height:58px;gap:12px}
+ .satis-utilities>button span{max-width:25vw}
+ .satis-top .satis-brand{font-size:20px}
+ .satis-top .satis-brand svg{width:27px;margin-right:6px}
+ .satis-utilities>a{padding:7px}
+}
+.satis-home{max-width:1160px;margin:auto;padding:clamp(18px,4vw,52px) clamp(16px,3vw,36px)}
+.satis-home header,.satis-home header a,.satis-actions>a{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.satis-home header a{color:var(--action);font-weight:600;font-size:14px;white-space:nowrap}
+.satis-home h1,.satis-main>.h-full>div>header h1{font-size:clamp(28px,3vw,38px);letter-spacing:-.045em}
+.satis-home h2{font-size:21px;line-height:1.2}
+.satis-actions{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;margin:25px 0 32px}
+.satis-actions>a{position:relative;overflow:hidden;justify-content:flex-start;padding:26px;gap:19px;border:1px solid var(--edge);background:var(--paper);border-radius:18px;transition:box-shadow .18s}
+.satis-actions>a:hover{box-shadow:0 5px 22px #1317551a}
+.satis-actions>a:first-child{background:#4f3acf;color:white;border-color:transparent}
+.satis-actions>a:first-child:after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;right:-50px;bottom:-140px;box-shadow:0 0 0 18px #ffffff0d,0 0 0 40px #ffffff0d,0 0 0 65px #ffffff0d}
+.satis-actions svg:last-child{margin-left:auto;flex:none}
+.satis-actions strong,.satis-actions span{display:block}
+.satis-actions strong{font-size:20px;line-height:1.3;letter-spacing:-.03em}
+.satis-actions span{font-size:14px;opacity:.86;margin-top:4px}
+.satis-home section{border:1px solid var(--edge);border-radius:18px;background:var(--paper);overflow:hidden}
+.satis-home section>*{padding:18px 24px}
+.satis-home section>a{display:grid;grid-template-columns:minmax(100px,1fr) 2fr auto;gap:20px;align-items:center;border-top:1px solid var(--edge);font-size:15px}
+.satis-home section>a:hover{background:var(--canvas)}
+.satis-home section :is(span,strong){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.satis-home section :is(p,span){color:var(--quiet)}
+.satis-home small{font-weight:600;color:var(--action);background:var(--tint);padding:4px 8px;border-radius:7px}
+.satis-main .salesdesk #areas{gap:6px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.satis-main .salesdesk #areas :is(button,select){padding:8px 12px;border-radius:9px}
+.satis-main .salesdesk #areas button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.satis-main .salesdesk #areas select{max-width:135px}
+.satis-main .salesdesk header small{letter-spacing:0}
+@media(max-width:700px){
+ .satis-actions{grid-template-columns:1fr;gap:10px;margin:18px 0}
+ .satis-actions>a,.satis-home section>*{padding:16px}
+ .satis-home section>a{grid-template-columns:1fr auto;gap:5px}
+ .satis-home section span{grid-area:2/1/3/3}
+ .satis-home h2,.satis-actions strong{font-size:17px}
+}
+.satis-main .salesdesk{--wash:#f5f6fa;--ink:#181d33;--line:#e2e5ed;--accent:#5040ce;--muted:#606980;font-family:inherit}
+.satis-main .salesdesk[data-theme=dark]{--paper:#161b2b;--wash:#0f1220;--ink:#f0f2ff;--line:#30384c;--accent:#b5aeff;--muted:#adb5cd}
+.satis-main .salesdesk .mast{background:var(--wash);color:var(--ink);padding-block:18px 0}
+.satis-main .salesdesk .mast strong{font-weight:600;font-size:18px}
+.satis-main .salesdesk .mast :is(#refresh,.salesTheme,#mode){color:var(--ink);background:var(--paper);border:1px solid var(--line)}
+.satis-main .salesdesk .mast :is(#refresh,.salesTheme):hover{color:var(--accent);border-color:currentColor}
+.satis-main .salesdesk .saleswrap>main{padding-block:18px 36px}
+.satis-main .salesdesk #stats button:first-child,.satis-main .salesdesk .save{background:#5040ce;border-color:#5040ce}
+.satis-main .salesdesk #stats button:first-child span{color:#eeeaff}

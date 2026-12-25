@@ -2,13 +2,16 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const tenant=Number(process.env.NEXT_PUBLIC_SAYT_SALES_TENANT_ID||5)
-const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
+const {localHost}=require('../components/chat/localOrigins.mjs')
+const host=localHost(process.env.SAYTAZ_HOST)
+const web='http://'+host+':3001',desk='http://'+host+':3113'
 ;(async()=>{
- const browser=await chromium.launch({channel:'chrome',headless:true})
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--unsafely-treat-insecure-origin-as-secure='+web+','+desk]})
  try{
-  const p=await browser.newPage({viewport:{width:1500,height:850}})
+  const p=await browser.newPage({viewport:{width:1440,height:850}})
   const customer=await browser.newPage({viewport:{width:1360,height:850}})
   let activeGen=0,command,delivery,revision=0,panel,turn,human=false,generation=1
+  let cartPanel,removals=0
   const errors=[]
   for(const page of [p,customer]){
     page.setDefaultTimeout(18000)
@@ -34,7 +37,7 @@ const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
     }
     return r.fulfill({json:state()})
    }
-   if([web,'http://127.0.0.1:8001'].includes(u.origin)&&r.request().method()==='GET')return r.continue()
+   if([web,'http://'+host+':8001'].includes(u.origin)&&r.request().method()==='GET')return r.continue()
    return r.abort()
   })
   await customer.goto(web+'/aysel',{waitUntil:'domcontentloaded',timeout:30000})
@@ -48,7 +51,8 @@ const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
   await p.route('**/*',r=>{
    const req=r.request(),url=new URL(req.url()),path=url.pathname
    if([desk,web].includes(url.origin)&&req.method()==='GET')return r.continue()
-   if(url.hostname!=='127.0.0.1')return r.abort()
+   if(url.hostname==='fonts.googleapis.com'&&req.resourceType()==='stylesheet')return r.fulfill({contentType:'text/css',body:''})
+   if(url.hostname!==host)return r.abort()
    const headers={'Access-Control-Allow-Origin':desk,'Access-Control-Allow-Headers':'authorization,content-type,accept,x-requested-with','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}
    if(req.method()==='OPTIONS')return r.fulfill({headers,status:204})
    const reply=data=>r.fulfill({headers,json:{status:'success',data}})
@@ -57,9 +61,10 @@ const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
    if(path.endsWith('/conversations/2'))return reply(row)
    if(path.endsWith('/aysel-web')){
     const data=req.postDataJSON()
+    if(data.command?.type==='cartRemove')removals++
     if(data.action==='take'||data.action==='release'){human=data.action==='take';generation++}
     if(data.action==='guide'){console.log('guide',data.command);assert(human);delivery='pending';command={...data.command,id:crypto.randomUUID(),revision}}
-    return r.fulfill({headers,json:{generation,human,mine:human,workspace:{connection:!human||activeGen===generation?'live':'offline',history:panel?[{panel,revision,at:Date.now()/1000}]:[],delivery},messages:[{id:1,type:'visitor',text:'Show hosting',at:Date.now()/1000}]}})
+    return r.fulfill({headers,json:{generation,human,mine:human,workspace:{connection:!human||activeGen===generation?'live':'offline',history:panel?[{panel:cartPanel||panel,revision,at:Date.now()/1000}]:[],delivery},messages:[{id:1,type:'visitor',text:'Show hosting',at:Date.now()/1000}]}})
    }
    return reply([])
   })
@@ -68,12 +73,26 @@ const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
   const view=p.frameLocator('iframe[title="Customer workspace"]')
   await view.locator('[data-plan-key="hosting:14"]').waitFor()
   const btn=name=>p.getByRole('button',{name,exact:true})
+  assert.equal(await p.getByRole('searchbox').count(),0)
+  assert.equal(await p.getByRole('link',{name:'Dashboard'}).count(),0)
   await btn('Take over').click()
+  await btn('Show tools').click()
   await view.locator('[data-plan-key="hosting:14"] h2').click()
   await p.getByPlaceholder('Write a tip').fill('Two sites fit here')
   await btn('Show tip').click()
   await customer.getByText('Two sites fit here').waitFor()
   await p.getByText('Applied',{exact:true}).waitFor()
+  if(process.env.PREVIEW_DIR)await p.addStyleTag({content:'nextjs-portal{display:none!important}'})
+  if(process.env.PREVIEW_DIR){
+    await btn('Hide tools').click()
+    for(const width of [1440,375]){
+      await p.setViewportSize({width,height:900})
+      await p.waitForTimeout(700)
+      await p.screenshot({path:process.env.PREVIEW_DIR+'/thread-'+width+'.png'})
+    }
+    await p.setViewportSize({width:1440,height:900})
+    await btn('Show tools').click()
+  }
   await p.getByLabel('Second plan').selectOption('hosting:13')
   await btn('Compare').click()
   await customer.locator('[data-compare=true]').first().waitFor()
@@ -81,11 +100,23 @@ const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
   await btn('Domain').click()
   await customer.locator('input[name=label]').waitFor()
   const label=view.locator('input[name=label]')
+  await btn('Expand').click()
+  await btn('Hide tools').click()
+  await label.fill('temporary')
+  await customer.waitForFunction(()=>document.querySelector('input[name=label]')?.value==='temporary')
+  await label.fill('')
+  await customer.waitForFunction(()=>document.querySelector('input[name=label]')?.value==='')
+  await btn('Show tools').click()
+  await btn('Collapse').click()
   await label.fill('example')
   await view.locator('select[name=extension]').selectOption('.com')
   await customer.waitForFunction(()=>document.querySelector('input[name=label]')?.value==='example'&&document.querySelector('select[name=extension]')?.value==='.com')
   assert(!JSON.stringify(panel).includes('example'))
   await p.getByLabel('Target',{exact:true}).selectOption('domainSearch')
+  await btn('Pick target').click()
+  await label.click()
+  await btn('Arrow').click()
+  await customer.locator('input[name=label][data-guided=arrow]').waitFor()
   await btn('Highlight').click()
   await customer.locator('input[name=label][data-guided]').waitFor()
   const styles=await customer.locator('input[name=label]').evaluate(el=>{
@@ -93,7 +124,7 @@ const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
   })
   assert.equal(styles[0],'solid')
   assert.ok(styles[1]>=8&&styles[2]>=8)
-  await customer.setViewportSize({width:390,height:810})
+  await customer.setViewportSize({width:375,height:810})
   assert.ok(await customer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await btn('Website').click()
   await view.locator('input[type=range]').waitFor()
@@ -102,6 +133,21 @@ const web='http://127.0.0.1:3001',desk='http://127.0.0.1:3113'
     el.dispatchEvent(new Event('input',{bubbles:true}))
   })
   await customer.waitForFunction(()=>document.querySelector('[data-step=calculator] input[type=range]')?.value==='13')
+  // The cross-origin frame cannot open native confirmation dialogs.
+  cartPanel={...panel,component:'cart',step:'cart',targets:['cartLine1'],cart:{visible:true,phase:'cart',unit:'AZN',
+    total:1000,discount:0,issues:[],lines:[{service:'hosting',plan:'13',period:1,cents:1000}]}}
+  revision++
+  const remove=view.locator('[data-cue=cartLine1] button')
+  await remove.waitFor()
+  const decide=async accept=>{
+    const handled=p.waitForEvent('dialog').then(dialog=>accept?dialog.accept():dialog.dismiss())
+    await Promise.all([handled,remove.click()])
+  }
+  await decide(false)
+  assert.equal(removals,0)
+  const removed=p.waitForResponse(r=>r.url().endsWith('/aysel-web')&&r.request().method()==='POST'&&r.request().postDataJSON().command?.type==='cartRemove')
+  await Promise.all([removed,decide(true)])
+  assert.equal(removals,1)
   await btn('Return to Aysel').click()
   await btn('Take over').waitFor()
   assert.deepEqual(errors,[])

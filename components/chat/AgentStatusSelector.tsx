@@ -67,7 +67,7 @@ export function AgentStatusSelector() {
 
       {isOpen && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
+          <div className="fixed inset-0 z-10 cursor-pointer" onClick={() => setIsOpen(false)} />
           <div className="absolute left-0 top-full mt-1 w-52 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-20">
             {modeOptions.map((option) => (
               <button

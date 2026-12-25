@@ -46,7 +46,7 @@ export function PageGuide({ storageKey, title, description, steps }: PageGuidePr
 
       {open && (
         <>
-          <div className="fixed inset-0 bg-black/40 z-40" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 bg-black/40 z-40 cursor-pointer" onClick={() => setOpen(false)} />
           <div className="fixed inset-4 sm:inset-auto sm:right-4 sm:top-4 sm:bottom-4 sm:w-[420px] z-50 flex items-start sm:items-stretch">
             <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 w-full flex flex-col overflow-hidden">
               {/* Header */}
