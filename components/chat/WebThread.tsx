@@ -51,6 +51,7 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
       const data=await apiClient.post<State>(path,{action:name,command,revision,generation:state.generation,...(['reply','resolve'].includes(name)?{
         requestId:crypto.randomUUID(),turn:state.turn,text:draft.trim(),question:selected??undefined}: {})})
       setState(data.data)
+      if(name==='take')showChat(false)
       if(!command){setDraft('');setSelected(null)}
       window.dispatchEvent(new Event('sayt:questions'))
     }catch(error:any){
@@ -63,21 +64,28 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
     finally{setBusy(false);lock.current=false}
   }
   useEffect(()=>{
-    let ended=false
+    let ended=false,refreshing=false
     async function refresh(){
-      if(document.hidden||lock.current)return
+      if(ended||document.hidden||lock.current||refreshing)return
+      refreshing=true
       const key=++version.current
       try{
         const data=await apiClient.post<State>(path,{action:'status'})
         if(ended||key!==version.current)return
         setState(data.data);setFailed(false)
       }catch{if(!ended&&key===version.current)setFailed(true)}
+      finally{refreshing=false}
     }
     refresh()
-    const timer=setInterval(refresh,2000)
+    const timer=setInterval(refresh,state?.mine?1000:2000)
     document.addEventListener('visibilitychange',refresh)
-    return ()=>{ended=true;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
-  },[path])
+    window.addEventListener('online',refresh)
+    return ()=>{
+      ended=true;clearInterval(timer)
+      document.removeEventListener('visibilitychange',refresh)
+      window.removeEventListener('online',refresh)
+    }
+  },[path,state?.mine])
   useEffect(()=>{
     if(log.current)log.current.scrollTop=log.current.scrollHeight
   },[state?.messages.at(-1)?.id])
@@ -100,6 +108,8 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
         {state.human&&site?t('Geri qaytar','Hand back','Вернуть'):state.human?t('Ayselə qaytar','Return to Aysel','Вернуть Айсель'):t('Söhbətə qoşul','Take over','Подключиться')}
       </button>}
     </header>
+    {state?.mine&&!site&&!chatOnly&&!state.workspace?.history?.length&&
+      <p className={s.syncNotice} role="status">{t('Müştərinin ekranına qoşuluruq. Söhbətə davam edə bilərsiniz.','Waiting for the customer\'s screen. You can keep chatting.','Ждём экран клиента. Вы можете продолжить чат.')}</p>}
     {changed&&<button role="alert" className="p-2 text-sm" onClick={()=>setChanged(false)}>{t('Müştərinin ekranı dəyişdi. Yeni görünüşü yoxlayın.','The customer\'s screen changed. Check the current step before trying again.','Экран клиента изменился. Проверьте текущий шаг.')}</button>}
     <div className={s.columns} data-chat-only={chatOnly||!state?.workspace?.history?.length}>
     <div className={s.chat}>

@@ -92,3 +92,5 @@
  .header .copyId{padding:0 4px}
  .header small{display:none}
 }
+
+.syncNotice{margin:0;padding:9px 16px;background:var(--soft);color:var(--accent);font-size:14px}

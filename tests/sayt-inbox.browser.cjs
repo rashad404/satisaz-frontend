@@ -29,6 +29,7 @@ const rows=[
   const p=await browser.newPage({viewport:{width,height:840},colorScheme:width===375?'dark':'light'})
   p.setDefaultTimeout(8500)
   const errors=[]
+  let taken=false, snapshots=0
   let answered=false,approved=0,prepared=0
   p.on('pageerror',e=>errors.push(e.message))
   await p.addInitScript(()=>{
@@ -37,6 +38,8 @@ const rows=[
   })
   await p.route('**/*',r=>{
    const req=r.request(),url=new URL(req.url()),path=url.pathname
+   if(/analytics|gtag|collect|pixel|beacon|doubleclick|facebook/i.test(url.href))return r.abort()
+   if(url.origin==='http://'+host+':3189'&&req.method()==='GET'&&!path.startsWith('/api/'))return r.continue()
    if(url.origin===origin&&req.method()==='GET')return r.continue()
    if(url.hostname==='fonts.googleapis.com')return r.fulfill({contentType:'text/css',body:''})
    if(url.hostname!==host)return r.abort()
@@ -54,6 +57,14 @@ const rows=[
    if(path.endsWith('/aysel-web/pending'))return r.fulfill({headers,json:{items:[1,2,3].map(message=>({thread:2,message,question:'Question '+message,visitor:'Murad'}))}})
    if(path.endsWith('/aysel-web')){
      const body=req.postDataJSON()
+     if(body.action==='take'||taken){
+       taken=true
+       const panel={component:'domain',domain:'test.az',availability:'taken',step:'domain',suffix:'.az',
+         cycle:'year',targets:['domainSearch'],years:1,language:'az',theme:'light',prices:[]}
+       const history=snapshots++>=2?[{panel,revision:7,at:Math.floor(now/1000)}]:[]
+       return r.fulfill({headers,json:{generation:2,human:true,mine:true,messages:[],pending:[],
+         workspace:{connection:history.length?'live':'offline',history}}})
+     }
      if(body.action==='redraft'){
        prepared++
        return r.fulfill({headers,json:{group:['ready','clarify','human'][body.message-1],text:'Draft '+prepared,generation:1,proof:'preview'}})
@@ -79,6 +90,25 @@ const rows=[
   const btn=name=>p.getByRole('button',{name,exact:true})
   const person=name=>p.getByRole('button',{name:new RegExp(name)})
   await person('Leyla').waitFor()
+  if(process.env.CHECK_TAKEOVER){
+   await person('Murad').click()
+   await btn('Take over').click()
+   await p.getByText(/Waiting for the customer/).waitFor()
+   const view=p.frameLocator('iframe[title="Customer workspace"]')
+   await view.getByText('test.az',{exact:true}).waitFor({timeout:25000})
+   assert.equal(await view.locator('input[name=label]').inputValue(),'test')
+   assert.equal(await view.locator('select[name=extension]').inputValue(),'.az')
+   assert.deepEqual(errors,[])
+   console.log(width,'takeover recovered the checked domain and search form')
+   await p.close()
+   continue
+  }
+  const checkPointers=async()=>{
+    const missed=await p.locator('a[href]:visible,button:enabled:visible,select:enabled:visible,summary:visible,[role=button]:visible').evaluateAll(nodes=>
+      nodes.filter(el=>el.getAttribute('aria-disabled')!=='true'&&getComputedStyle(el).cursor!=='pointer').map(el=>el.getAttribute('aria-label')||el.tagName))
+    assert.deepEqual(missed,[])
+  }
+  await checkPointers()
   const order=await p.getByRole('button',{name:/Leyla|Murad|Aysu|Elvin/}).allTextContents()
   assert.ok(order.findIndex(row=>row.includes('Leyla'))<order.findIndex(row=>row.includes('Elvin')))
   assert.match(await person('Fresh chat').locator('time').getAttribute('title'),/22:13 Baku/)
@@ -146,6 +176,7 @@ const rows=[
   await p.goto(origin+'/workspaces/'+tenant+'/inbox',{waitUntil:'domcontentloaded',timeout:30000})
   await person('Murad').click()
   await btn('Söhbətlərə qayıt').waitFor()
+  await checkPointers()
   assert.equal(await p.locator('.satis-top').count(),0,'Azerbaijani URL must also hide navigation')
   await p.goto(origin+'/en',{waitUntil:'domcontentloaded',timeout:30000})
   await p.getByRole('button',{name:/Solo/}).click()
