@@ -165,7 +165,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       </details>`:''}
       <div class="journeyTabs">${tabs}</div>
       <div role="status" class="journeyNote">${note}${view==='history'&&history.length>=100?' Showing the latest 100 records.':''}</div>
-      ${view==='plans'?'<div class="journeyActions">'+button('Win back former customers','winback')+button('Maintenance','maintenance')+button('Modernization','modernization')+'</div>':''}
+      ${view==='plans'?'<div class="journeyActions">'+(data.owner?button('2027 · 20 + 27 ₼','ny')+button('2027 results','nyStats'):'')+button('Win back former customers','winback')+button('Maintenance','maintenance')+button('Modernization','modernization')+'</div>':''}
       ${view==='results'?result.html:''}
       ${view==='opportunities'&&growth?growthPanel():''}
       ${view==='plans'?(plansHtml.join('')||starters):(entries||empty(...descriptions[view]))}
@@ -200,6 +200,15 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     if(!d.open)d.showModal()
     d.scrollTop=0
     return d
+  }
+  function giftPreview(area,copy){
+    const frame=document.createElement('iframe')
+    frame.setAttribute('sandbox','')
+    frame.title='New Year email'
+    frame.style.cssText='border:0;width:100%;height:55vh;display:block'
+    frame.srcdoc=copy.html.replaceAll('href="https://sayt.az/2027"','href="#"').replaceAll('{{unsubscribe_link}}','#')
+    if(['localhost','127.0.0.1'].includes(location.hostname))frame.srcdoc=frame.srcdoc.replaceAll('https://sayt.az/campaigns/2027/', 'http://127.0.0.1:3001/campaigns/2027/')
+    area.append(frame)
   }
   function compose(p={}){
     const services=options({'':'Any',...types})
@@ -238,7 +247,38 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       if(obj.channels){f.email.checked=obj.channels.includes('email');f.smsOn.checked=obj.channels.includes('sms')}
       refresh()
     }
-    fill(p)
+    if(p.occasion==='newyear2027'){
+      form.querySelectorAll('[data-lib]').forEach(select=>select.closest('label').hidden=true)
+      f.start.min='2026-12-26T00:00';f.start.max='2027-01-05T23:59'
+      f.target.querySelectorAll('option').forEach(o=>o.disabled=!['hosting','email','support'].includes(o.value))
+      f.schedule.value='once'
+      f.schedule.closest('label').hidden=true
+      f.discount.closest('details').hidden=true
+      for(const field of [f.body,f.subject,f.sms])field.readOnly=true
+      f.email.onchange=()=>{f.smsOn.checked=!f.email.checked;refresh()}
+      f.smsOn.onchange=()=>{f.email.checked=!f.smsOn.checked;refresh()}
+      const sample=document.createElement('div')
+      f.target.closest('label').after(sample)
+      const preview=async()=>{
+        const target=f.target.value
+        sample.textContent='Loading 2027 preview…'
+        f.subject.value=f.body.value=f.sms.value=''
+        d.querySelectorAll('[data-cmd="save"],[data-cmd="preview"]').forEach(btn=>btn.disabled=true)
+        try{
+          const {copy,sms}=await api({action:'newYearPreview',target})
+          if(target!==f.target.value)return
+          f.body.value=copy.body;f.subject.value=copy.subject;f.sms.value=sms
+          d.querySelectorAll('[data-cmd="save"],[data-cmd="preview"]').forEach(btn=>btn.disabled=false)
+          sample.replaceChildren()
+          const detail=document.createElement('details')
+          detail.innerHTML='<summary>See festive email · sayt.az/2027</summary>'
+          sample.append(detail);giftPreview(detail,copy)
+          refresh()
+        }catch{sample.textContent='Preview unavailable. Reopen the draft.'}
+      }
+      f.target.onchange=preview
+      fill(p);preview()
+    }else fill(p)
     form.oninput=refresh
     form.onchange=e=>{if(e.target.dataset.lib&&e.target.value)fill(data.library.find(x=>x.id===Number(e.target.value)).definition)}
   }
@@ -263,6 +303,19 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       view=b.dataset.view;page=0;return render()
     }
     if(action==='filterOffers'){product=b.dataset.key;page=0;return render()}
+    if(action==='ny')return compose({...p?.definition,title:'2027 · 20 + 27 ₼ · '+(types[p?.definition?.target]||'Hosting'),target:p?.definition?.target||'hosting',channels:['email'],occasion:'newyear2027',discount:0,schedule:'once',start:p?.definition?.start||'2026-12-28T11:00'})
+    if(action==='nyStats'){
+      const popup=open(title('2027 · Gift results')+'<div data-holiday>Checking payments…</div>')
+      const box=popup.querySelector('[data-holiday]')
+      try{
+        const x=await api({action:'newYearStats'})
+        box.innerHTML=line('Visits',x.visits)+line('Signed-in accounts',x.accounts)+line('Gifts redeemed',x.orders)+
+          line('Paid service lines',(x.cents/100).toFixed(2)+' AZN')+
+          Object.entries(x.byService).map(([k,n])=>line(types[k]||k,n)).join('')+
+          '<small>All /2027 activity. A shared link cannot identify an individual email click. Revenue excludes unrelated basket items.</small>'
+      }catch{box.textContent='Results unavailable.'}
+      return
+    }
     if(action==='winback')return compose(winbackDraft())
     if(action==='occasion')return compose(displayed[id])
     if(action==='prepareOffer')return compose(offerDraft(displayed[id]))
@@ -288,7 +341,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
       const def=p.definition
       return open(title(def.title)+line('Schedule',p.status+' · '+def.schedule+' · '+def.start.replace('T',' ')+' Baku')+
         line('Audience',[def.segment==='winback'&&'Former buyers · '+def.inactiveDays+' days inactive',def.has&&types[def.has],def.minimumAge&&def.minimumAge+' days or more',def.lacks&&'Without '+types[def.lacks]].filter(Boolean).join(' · ')||'Eligible customers')+
-        line('Link destination',types[def.target]||'Sayt.az homepage')+campaignText(def)+(def.discount?line('Proposed discount',def.discount+'% · Not applied'):'')+'<div class="journeyActions">'+button('Copy','copy',id)+(data.owner&&p.status!=='cancelled'?
+        line('Link destination',def.occasion==='newyear2027'?'sayt.az/2027':types[def.target]||'Sayt.az homepage')+campaignText(def)+(def.discount?line('Proposed discount',def.discount+'% · Not applied'):'')+'<div class="journeyActions">'+button('Copy','copy',id)+(data.owner&&def.occasion==='newyear'&&['hosting','support','email'].includes(def.target)?button('Copy as 20 + 27 ₼','ny',id):'')+(data.owner&&p.status!=='cancelled'?
         button(p.status==='scheduled'?'Pause':p.status==='paused'?'Resume':'Schedule',p.status==='scheduled'?'paused':'scheduled',id)+button('Cancel','cancelled',id):'')+'</div>')
     }
     if(action==='rule'){
@@ -400,6 +453,7 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
           area.innerHTML=line(channel[x.channel],review.recipient)+reminder({...review.copy,url:review.destination},x.channel)+
             '<p>'+(review.live?'Approval sends this message immediately.':'Preview only. No message will be sent.')+'</p>'+
             button(review.live?'Approve and send':'Test approval','campaignDecision',id)+button('Skip','skip',id)
+          if(review.copy.html)giftPreview(area,review.copy)
         }catch(err){area.textContent=err.message;area.insertAdjacentHTML('beforeend',button('Skip','skip',id))}
         return
       }
