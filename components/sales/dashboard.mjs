@@ -1,6 +1,6 @@
 import {mountOutreach} from './outreach.mjs'
 import {mountApprovals} from './approvals.mjs'
-import {cartEvents,report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
+import {revenueSources,cartEvents,report,rate,cohort,actionable,checks,offers,audience,templates,evidence,activityFeed} from './report.mjs'
 import {actions,outcomes,showCustomer} from './customer.mjs'
 import {describe,evidenceLines,filters,rank} from './priorities.mjs'
 import {expiryDate,withActivity,followUpTime,queueTiming} from './timing.mjs'
@@ -13,6 +13,30 @@ const paths={general:'M12 5v14M5 12h14',domain:'M3 12h18M12 3a9 9 0 1 0 0 18 9 9
 const icon=name=>'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 const date=t=>new Date(t*1000).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 const money=totals=>Object.entries(totals).map(([unit,n])=>(n/100).toLocaleString('en',{maximumFractionDigits:2})+' '+esc(unit)).join(' + ')||'0'
+export function sourceReport(receipts,standalone){
+  if(!receipts?.some(row=>row.source))return ''
+  const when=t=>new Date(t*1000).toLocaleString('en-GB',{timeZone:'Asia/Baku',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+  const steps={review:'Review',configuration:'Configuration',balance:'Balance',profile:'Profile',nameservers:'Nameservers',hosting_required:'Hosting required'}
+  const line=row=>{
+    const path=[
+      row.sentAt&&[row.sentAt,row.channel+' submitted'],
+      row.clickedAt&&[row.clickedAt,'Clicked'],
+      row.checkout&&[row.checkout,steps[row.step]||'Checkout'],
+      [row.paid,'Paid']
+    ].filter(Boolean).sort((a,b)=>a[0]-b[0]).map(([at,step])=>step+' '+when(at))
+    const chat=Number(row.conversation)
+    const link=Number.isSafeInteger(chat)&&chat>0?standalone?' · Aysel #'+chat:
+      ' · <a href="./inbox?conversation='+chat+'">Aysel #'+chat+'</a>':''
+    return '<div class="paymentLine"><b>'+esc('#'+row.account+' · '+(products[row.product]||row.product))+' · '+money({[row.currency]:row.cents})+'</b>'+link+'<small>'+esc(path.join(' → '))+'</small></div>'
+  }
+  const summary=(label,group)=>'<summary>'+esc(label)+' ('+group.payments.length+')<b>'+money(group.totals)+'</b></summary>'
+  return '<h2>Revenue by source</h2><small>Baku time · Last verified click within 7 days, otherwise a linked Aysel checkout. Each payment counts once.</small>'+
+    revenueSources(receipts).map(g=>{
+      const body=g.label==='Aysel checkout'?revenueSources(g.payments,'conversation').map(c=>
+        '<details>'+summary(c.label,c)+c.payments.map(line).join('')+'</details>').join(''):g.payments.map(line).join('')
+      return '<details class="paymentSource">'+summary(g.label,g)+body+'</details>'
+    }).join('')
+}
 const options=(map,value)=>Object.entries(map).map(([key,label])=>`<option value="${esc(key)}" ${String(value)===key?'selected':''}>${esc(label)}</option>`).join('')
 const pill=key=>`<span class="pill ${esc(key)}">${esc(labels[key])}</span>`
 function signal(row){
@@ -223,7 +247,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
     selected=board.reviews.find(x=>x.message===message)
     const r=selected
     internalForm('Conversation #'+r.conversation,`<p>Waiting since ${date(r.since)}</p>
-      ${standalone?'':`<a href="../inbox?conversation=${r.conversation}">Open in Satis inbox</a>`}
+      ${standalone?'':`<a href="./inbox?conversation=${r.conversation}">Open in Satis inbox</a>`}
       <label>Reviewer<select name="reviewer" required>${options({'':'Select reviewer',...board.agents},r.reviewer||'')}</select></label>
       <label>Backup<select name="backup">${options({'':'No backup',...board.agents},r.backup||'')}</select></label>
       <label>Disposition<select name="decision">${options(decisions,r.decision)}</select></label>
@@ -343,6 +367,7 @@ export function mountSales(root,request,{section='sales',standalone=true}={}){
       const gross=receipts?.reduce((sum,x)=>{sum[x.currency]=(sum[x.currency]||0)+x.cents;return sum},{})
       $('#results').innerHTML=`<div class="reports">${receipts?`<h2>Imported payments</h2><p>${money(gross)} <small>· ${receipts.length} approved positive sales including ${receipts.filter(x=>x.kind==='renewal').length} renewals</small></p>
         <small>Payment date in the imported period. Includes sales with no recorded opportunity.</small>`:''}
+        ${sourceReport(receipts,standalone)}
         <h2>${receipts?'Matched opportunities':'Confirmed sales'}</h2><p>${money(r.revenue)} <small>including ${money(r.recovery)} from renewals</small></p>
         ${bar('New sales',r.won.length,r.fresh.length)}${bar('Renewal recovery',r.recovered.length,r.renewals.length)}
         ${cohort?bar('First sale in 7 days',cohort.buyers,cohort.eligible):''}

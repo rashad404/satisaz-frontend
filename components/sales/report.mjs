@@ -92,3 +92,16 @@ export function report(rows){
     revenue:sum(wins),recovery:sum(renewals.filter(r=>r.won))}
 }
 export const rate=(wins,total)=>total?(100*wins/total).toFixed(1).replace(/\.0$/,'')+'%':'N/A'
+
+// A payment has one primary source. Keep assisted checkouts visible inside that source.
+export function revenueSources(receipts,groupBy){
+  const groups=new Map()
+  for(const row of receipts){
+    const label=groupBy==='conversation'?'Conversation #'+row.conversation:({campaign:'Campaign #'+row.plan,renewal:'Renewal reminders',birthday:'Birthday offers',aysel:'Aysel checkout'})[row.source]||'Unattributed'
+    if(!groups.has(label))groups.set(label,{label,totals:{},payments:[]})
+    const group=groups.get(label)
+    group.totals[row.currency]=(group.totals[row.currency]||0)+row.cents
+    group.payments.push(row)
+  }
+  return [...groups.values()].sort((a,b)=>Number(a.label==='Unattributed')-Number(b.label==='Unattributed')||b.payments.length-a.payments.length)
+}

@@ -38,3 +38,24 @@ test('opportunity conversion excludes renewal recoveries and keeps currencies se
   assert.equal(cohort(rows,1,86800).length,2)
   assert.equal(rate(0,0),'N/A')
 })
+
+import {revenueSources} from '../components/sales/report.mjs'
+test('an assisted purchase appears once and source totals keep currencies separate',()=>{
+  const groups=revenueSources([
+    {cents:50,currency:'USD'},
+    {source:'campaign',plan:7,cents:100,currency:'AZN',conversation:22},
+    {source:'campaign',plan:7,cents:200,currency:'USD'},
+    {source:'aysel',conversation:22,cents:900,currency:'AZN'}
+  ])
+  assert.deepEqual(groups.map(g=>[g.label,g.totals]),[['Campaign #7',{AZN:100,USD:200}],['Aysel checkout',{AZN:900}],['Unattributed',{USD:50}]])
+  assert.equal(groups.flatMap(g=>g.payments).length,4)
+})
+
+import {sourceReport} from '../components/sales/dashboard.mjs'
+test('conversation link stays inside the workspace and unverified sales have no link',()=>{
+  const receipt={account:12,product:'hosting',paid:1800000000,currency:'AZN',cents:1000}
+  const markup=sourceReport([{...receipt,source:'aysel',conversation:45}],false)
+  const link=markup.match(/href="([^"]+)"/)[1]
+  assert.equal(new URL(link,'https://satis.az/en/workspaces/5/sales').pathname,'/en/workspaces/5/inbox')
+  assert.doesNotMatch(sourceReport([{...receipt,source:'unattributed'}],false),/href=/)
+})

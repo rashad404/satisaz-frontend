@@ -386,6 +386,13 @@
   & .visitGroup ul{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:0}
   & .visitGroup li{padding:2px 0;overflow-wrap:anywhere}
   & .visitGroup>span,& .visitGroup time,& .visitGroup em{color:var(--muted);font-size:13px;font-style:normal;font-variant-numeric:tabular-nums}
+  & .paymentSource{margin:10px 0;background:var(--wash);border-radius:12px;padding:0 14px}
+  & .paymentSource summary{padding:12px 0;cursor:pointer;overflow-wrap:anywhere}
+  & .paymentSource summary b{float:right;margin-left:8px;font-variant-numeric:tabular-nums}
+  & .paymentSource summary::after{content:'';display:block;clear:both}
+  & .paymentSource details,& .paymentLine{border-top:1px solid var(--line);overflow-wrap:anywhere}
+  & .paymentLine{padding:10px 0;font-size:14px}
+  & .paymentLine small{display:block;margin-top:4px;color:var(--muted);line-height:1.55}
   & .detail h2,& .reports h2{font-size:24px;margin:12px 0}
   & .close{float:right;display:grid;place-items:center;padding:8px}
   & .notice{background:var(--wash);border-radius:12px;padding:14px;font-size:14px}
