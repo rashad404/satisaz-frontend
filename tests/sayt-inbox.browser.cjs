@@ -31,7 +31,7 @@ const rows=[
   const errors=[]
   const commands=[]
   let taken=false, snapshots=0, domainInput='test', suffix='.com.az'
-  let answered=false,approved=0,prepared=0
+  let answered=false,approved=0,prepared=0,guidance
   p.on('pageerror',e=>errors.push(e.message))
   await p.addInitScript(()=>{
     localStorage.setItem('token','local-inbox-fixture')
@@ -69,10 +69,12 @@ const rows=[
            replaceable:commands.at(-1)?.type==='editDomain'}}})
      }
      if(body.action==='redraft'){
+       guidance=body.guidance
        prepared++
        return r.fulfill({headers,json:{group:['ready','clarify','human'][body.message-1],text:'Draft '+prepared,generation:1,proof:'preview'}})
      }
      if(body.action==='approve'){
+       assert.equal(body.guidance,undefined)
        assert.equal(body.proof,'preview')
        assert.equal(body.text,'Updated answer')
        approved++
@@ -131,10 +133,17 @@ const rows=[
   await checkPointers()
   const order=await p.getByRole('button',{name:/Leyla|Murad|Aysu|Elvin/}).allTextContents()
   assert.ok(order.findIndex(row=>row.includes('Leyla'))<order.findIndex(row=>row.includes('Elvin')))
-  assert.match(await person('Fresh chat').locator('time').getAttribute('title'),/22:13 Baku/)
-  assert.match(await person('Fresh chat').locator('time').innerText(),/22:13/)
-  assert.match(await person('Murad').innerText(),/#2\b/)
-  assert.equal(await person('No date').locator('time').count(),0)
+  assert.match(await person('Fresh chat').locator('../..').locator('time').getAttribute('title'),/22:13 Baku/)
+  assert.match(await person('Fresh chat').locator('../..').locator('time').innerText(),/22:13/)
+  for(const id of [1,2]){
+    const copy=btn('Copy conversation ID '+id)
+    assert.equal(await copy.innerText(),'#'+id)
+    await copy.click()
+    assert.equal(await p.evaluate(()=>window.copiedThread),String(id))
+    assert.ok(await p.getByRole('searchbox').isVisible())
+  }
+  await p.evaluate(()=>{window.copiedThread=null})
+  assert.equal(await person('No date').locator('../..').locator('time').count(),0)
   if(process.env.PREVIEW_DIR)await p.addStyleTag({content:'nextjs-portal{display:none!important}'})
   if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/satis-list-'+width+'.png'})
   await btn('Needs reply').click()
@@ -171,6 +180,15 @@ const rows=[
   assert(!await p.getByRole('searchbox').isVisible())
   assert.equal(await p.getByRole('link',{name:'Dashboard'}).count(),0)
   assert.equal((await btn('Back to conversations').boundingBox()).y<80,true)
+  const prior=prepared
+  await btn('Guide Aysel').last().click()
+  await dialog.locator('textarea').fill('Check the transfer stage first')
+  assert.equal(prepared,prior)
+  await btn('Draft reply').click()
+  await btn('Send as Aysel').waitFor()
+  assert.equal(guidance,'Check the transfer stage first')
+  assert.equal(approved,0)
+  await btn('Close').click()
   await btn('Ask Aysel again').last().click()
   await btn('Regenerate').click()
   await dialog.locator('textarea').fill('Updated answer')

@@ -6,29 +6,14 @@ import CustomerPanel,{type Workspace,type Command} from './CustomerPanel'
 import s from './WebThread.module.css'
 import {AnswerReview} from './AnswerReview'
 import {inboxAnswer} from './privateReferences'
-import {ArrowLeft,Check,Copy,Send} from 'lucide-react'
+import {ConversationId} from './ConversationId'
+import {ArrowLeft,Send,ExternalLink} from 'lucide-react'
 
-type State={lead?:{name:string;email?:string;phone?:string;callback?:boolean;interest?:string};workspace?:Workspace;pending?:Array<{id:number;message:number;team:string;text:string}>;generation:number;turn:string;agent?:string;human:boolean;mine:boolean;messages:Array<{id:number;type:string;author?:string;text:string;at:number;replyTo?:string}>}
+type State={saytAccount?:string;lead?:{name:string;email?:string;phone?:string;callback?:boolean;interest?:string};workspace?:Workspace;pending?:Array<{id:number;message:number;team:string;text:string}>;generation:number;turn:string;agent?:string;human:boolean;mine:boolean;messages:Array<{id:number;type:string;author?:string;text:string;at:number;replyTo?:string}>}
 
 export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;visitor:string;onBack?:()=>void}){
   const lang=useLocale()
   const t=(az:string,en:string,ru:string)=>lang==='az'?az:lang==='ru'?ru:en
-  const [copied,setCopied]=useState(false)
-  const copyLabel=t('Söhbət nömrəsini kopyala','Copy conversation ID','Скопировать номер чата')
-  const copiedLabel=t('Kopyalandı','Copied','Скопировано')
-  useEffect(()=>{
-    if(!copied)return
-    const timer=setTimeout(()=>setCopied(false),2000)
-    return ()=>clearTimeout(timer)
-  },[copied])
-  async function copyId(){
-    try{
-      await navigator.clipboard.writeText(String(id))
-      setCopied(true)
-    }catch{
-      window.prompt(copyLabel,String(id))
-    }
-  }
   const [state,setState]=useState<State>()
   const [chatOnly,showChat]=useState(false)
   const [draft,setDraft]=useState('')
@@ -95,11 +80,7 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
       <div className="min-w-0 flex-1"><strong className="block truncate">{visitor}</strong>
         <small>{site?.name||'Sayt.az'} / {site?.assistant||'Aysel'}{state?.human&&state.agent?' / '+state.agent:''}</small>
       </div>
-      <button type="button" className={s.copyId} onClick={copyId}
-        title={copied?copiedLabel:copyLabel} aria-label={copyLabel+' '+id}>
-        #{id}{copied?<Check size={15}/>:<Copy size={15}/>}
-        <span className="sr-only" role="status">{copied?copiedLabel:''}</span>
-      </button>
+      <ConversationId key={id} id={id} className={s.copyId}/>
       {!!state?.workspace?.history?.length&&<button className={s.switch} onClick={()=>showChat(!chatOnly)}>
         {chatOnly?t('Ekran','Workspace','Экран'):t('Söhbət','Chat','Чат')}{!chatOnly&&canAnswer&&!!state?.pending?.length&&' ('+state.pending.length+')'}
       </button>}
@@ -107,6 +88,10 @@ export function WebThread({tenant,id,visitor,onBack}:{tenant:number;id:number;vi
         className={s.take}>
         {state.human&&site?t('Geri qaytar','Hand back','Вернуть'):state.human?t('Ayselə qaytar','Return to Aysel','Вернуть Айсель'):t('Söhbətə qoşul','Take over','Подключиться')}
       </button>}
+      {state?.saytAccount&&<a className={s.profile} target="_blank" rel="noopener noreferrer"
+        href={'https://api.websiteca.com/admin/users/'+state.saytAccount}>
+        {t('Sayt.az profilini aç','Open Sayt.az profile','Открыть профиль Sayt.az')} #{state.saytAccount}<ExternalLink size={15}/>
+      </a>}
     </header>
     {state?.mine&&!site&&!chatOnly&&!state.workspace?.history?.length&&
       <p className={s.syncNotice} role="status">{t('Müştərinin ekranına qoşuluruq. Söhbətə davam edə bilərsiniz.','Waiting for the customer\'s screen. You can keep chatting.','Ждём экран клиента. Вы можете продолжить чат.')}</p>}

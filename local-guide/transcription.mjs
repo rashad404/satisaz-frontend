@@ -25,8 +25,8 @@ export async function transcribe(audio,key,signal,send=fetch){
   const form=new FormData()
   form.append('model','gpt-transcribe')
   form.append('file',new Blob([header,audio],{type:'audio/wav'}),'voice.wav')
-  form.append('prompt','Conversation with Sayt.az about websites. Speech may switch between Azerbaijani, English and Russian. Preserve the spoken languages, names, numbers and domain spellings. Do not translate.')
-  for(const word of ['Sayt.az','Kimlik.az','Aysel','hostinq','Standart','cPanel','DNS','nameserver'])form.append('keywords[]',word)
+  form.append('prompt','Conversation with Aysel about website creation, ready-made templates on Ureb.com and custom development on Sayt.az. Ureb is a brand name and may take Azerbaijani case endings, as in Urebdə or Urebdən. Preserve brand names when spoken. Do not infer a choice or add words. Speech may switch between Azerbaijani, English and Russian. Preserve the spoken languages, names, numbers and domain spellings. Do not translate.')
+  for(const word of ['Sayt.az','Ureb','Ureb.com','Kimlik.az','Aysel','hostinq','Standart','cPanel','DNS','nameserver'])form.append('keywords[]',word)
   for(let attempt=0;attempt<2;attempt++){
     const res=await send('https://api.openai.com/v1/audio/transcriptions',{
       method:'POST',headers:{Authorization:'Bearer '+key},body:form,redirect:'error',signal

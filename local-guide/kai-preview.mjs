@@ -91,13 +91,45 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
       res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
       res.end(JSON.stringify(value))
     }
-    if(!hosts.includes(req.headers.host)||!origins.includes(req.headers.origin))return end(403)
+    const editor=internal&&req.headers.origin==='https://ureb.com'&&req.method==='POST'&&
+      ['/api/aysel/transcribe','/api/aysel/editor-speech','/api/aysel/editor'].includes(req.url)
+    if(!hosts.includes(req.headers.host)||(!editor&&!origins.includes(req.headers.origin)))return end(403)
     res.setHeader('Access-Control-Allow-Origin',req.headers.origin)
     res.setHeader('Vary','Origin')
     res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Request-ID')
     res.setHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS')
     if(req.method==='OPTIONS')return end(204)
     if(req.url==='/api/aysel/status'&&req.method==='GET')return end(200,{enabled:!!client,voice:!!voiceKey,provider:'anthropic',workspace:'sayt-az'})
+    if(editor&&req.url==='/api/aysel/editor'){
+      const token=process.env.UREB_AYSEL_TOKEN
+      if(!token||req.headers.authorization!=='Bearer '+token)return end(403)
+      if(!client)return end(503)
+      if(req.headers['x-aysel-check']==='ready')return end(200,{ready:true})
+      if(req.headers['content-type']!=='application/json')return end(415)
+      let data
+      try{
+        const parts=[]
+        let size=0
+        for await(const chunk of req){size+=chunk.length;if(size>131072)return end(413);parts.push(chunk)}
+        data=JSON.parse(Buffer.concat(parts).toString())
+      }catch{return end(400)}
+      if(typeof data?.caller!=='string'||!/^[a-f0-9]{64}$/.test(data.caller))return end(422)
+      logging=true
+      trace.stage='editor_input'
+      const caller='ureb:'+data.caller
+      const now=Date.now()
+      while(budget.length&&budget[0].at<=now-60000)budget.shift()
+      if(active>=6||budget.length>=20||budget.filter(entry=>entry.caller===caller).length>=10)return end(429)
+      active++;budget.push({at:now,caller})
+      try{
+        const proposal=await previewReply(data,client,trace,[],null,null,{},null,false,'ureb')
+        return end(200,{...proposal,requestId,status:'ready'})
+      }catch{
+        // Return only diagnostic codes to the internal caller. Never forward provider errors or draft content.
+        return end(503,{requestId,stage:trace.stage,reason:trace.failure,failedBatch:trace.failedBatch,
+          batchStage:trace.batchStage,providerStatus:trace.providerStatus},'editor_unavailable')
+      }finally{active--}
+    }
     if(req.url==='/api/aysel/transcribe'&&req.method==='POST'){
       logging=true
       trace.stage='transcription'
@@ -119,6 +151,27 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
         trace.providerStatus=error.status
         return end(503,{},error.code&&/^[a-z_]{2,48}$/.test(error.code)?error.code:'transcription_failed')
       }finally{transcribing--}
+    }
+    if(editor&&req.url==='/api/aysel/editor-speech'){
+      if(!voiceKey)return end(503)
+      if(req.headers['content-type']!=='application/json')return end(415)
+      let data
+      try{
+        let raw=''
+        for await(const chunk of req){raw+=chunk;if(raw.length>2048)return end(413)}
+        data=JSON.parse(raw)
+      }catch{return end(400)}
+      if(!['az','en','ru'].includes(data?.language)||typeof data.text!=='string'||!data.text.trim()||data.text.length>400)return end(422)
+      if(speaking>=6)return end(429)
+      const abort=new AbortController()
+      res.once('close',()=>abort.abort())
+      speaking++
+      try{
+        const {bytes,type}=await spokenReply({language:data.language,text:data.text},voiceKey,abort.signal,speak)
+        res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, no-store','Content-Length':bytes.length})
+        res.end(bytes)
+      }catch{return end(503)}finally{speaking--}
+      return
     }
     if(req.url==='/api/aysel/speech'&&req.method==='POST'){
       if(!voiceKey)return end(503)
@@ -164,6 +217,10 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
       cleanTurn(data)
       const copilot=req.headers['x-aysel-recheck']==='copilot'
       const recheck=copilot||req.headers['x-aysel-recheck']==='1'
+      if(data?.staffGuidance!==undefined){
+        if(!recheck||copilot||capture||typeof data.staffGuidance!=='string'||[...data.staffGuidance].length>1200)
+          return end(400,{},'request_shape')
+      }
       const prices=data?.speechPrices
       if(data&&typeof data==='object')delete data.speechPrices
       if(capture)inspection.question=data?.question
@@ -172,7 +229,7 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
         inspection.question=data.question
         delete data.chat
       }
-      if(!data||data.workspace!=='sayt-az'||Object.keys(data).some(key=>!['workspace','language','question','context','view','step','selection','offers','visibleTargets','cycle','ticket','toolState'].includes(key)))return end(400,{},'request_shape')
+      if(!data||data.workspace!=='sayt-az'||Object.keys(data).some(key=>!['workspace','language','question','context','view','step','selection','offers','visibleTargets','cycle','ticket','toolState','staffGuidance'].includes(key)))return end(400,{},'request_shape')
       const now=Date.now()
       while(budget.length&&budget[0].at<=now-60000)budget.shift()
       const id=req.headers['x-aysel-caller']
@@ -255,6 +312,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     process.exit(result.status==='ready'&&checked.status==='blocked'&&trace.reviewCodes?.includes('unsupported_product_claim')?0:1)
   }
   const {openInspector}=await import('./inspector.mjs')
+  // Same development client as Sayt. Ureb's server authenticates over loopback.
+  if(process.env.APP_ENV==='local'&&process.env.SAYT_LOCAL_EDITOR==='1'&&process.env.UREB_AYSEL_TOKEN){
+    previewServer(client,undefined,true,publishedAnswers,null,undefined,process.env.OPENAI_API_KEY).listen(8043,'127.0.0.1')
+  }
   const inspector=openInspector()
   setInterval(()=>inspector.prune(),3600000).unref()
   const server=previewServer(client,recordRequest,false,publishedAnswers,inspector,undefined,process.env.OPENAI_API_KEY)

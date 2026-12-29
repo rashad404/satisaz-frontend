@@ -8,7 +8,7 @@ const outcomes={
   failed:'Delivery failed.',unknown:'Result unknown. Check history before retrying.',pending:'Decision pending.'
 }
 const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baku',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-const when=seconds=>seconds?time.format(seconds*1000):'—'
+const when=seconds=>seconds?time.format(seconds*1000):'-'
 const label=(map,key)=>Object.hasOwn(map,key)?map[key]:key
 
 export function mountApprovals(panel,dialog,request,esc,products,account){

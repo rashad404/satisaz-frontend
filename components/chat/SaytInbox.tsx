@@ -7,6 +7,7 @@ import {Mail,MessageCircle,Reply,Search,Volume2,VolumeX,X,RefreshCw} from 'lucid
 import {useChat} from '@/contexts/ChatContext'
 import {activityTime,needsReply} from './inboxOrder'
 import type {DeskTab,InboxTab} from '@/lib/types/chat'
+import {ConversationId} from './ConversationId'
 import {AnswerReview} from './AnswerReview'
 import {inboxAnswer} from './privateReferences'
 import {ChatWindow} from './ChatWindow'
@@ -95,9 +96,15 @@ export function SaytInbox(){
             web?(c.handler_type==='human'?c.assigned_agent?.name||t('Komanda','Team','Команда'):t('Aysel cavab verir','Handled by Aysel','Отвечает Айсель')):
             t('Cavab verilib','Replied','Отвечено')
           const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase(lang)
-          return <button key={c.id} className={s.row} aria-current={active?.id===c.id} onClick={()=>selectConversation(c.id)}>
+          return <div key={c.id} className={s.row}>
             <span aria-hidden="true" className={s.avatar} data-tone={c.id%5}>{initials}</span>
-            <span className={s.person}>{!!c.unread_count&&<i className={s.dot}/>}<strong>{name}</strong>{web&&<small>#{c.id}</small>}</span>
+            <span className={s.person}>
+              {!!c.unread_count&&<i className={s.dot}/>}
+              <button type="button" className={s.open} aria-current={active?.id===c.id} onClick={()=>selectConversation(c.id)}>
+                <strong>{name}</strong>
+              </button>
+              <ConversationId id={c.id} className={s.copyId}/>
+            </span>
               {when!==null&&<time dateTime={new Date(when).toISOString()} title={day+' · '+clock.format(when)+' Baku'}>
                 {clock.format(when)}{day!==today&&<small>{day.slice(0,-5)}</small>}
               </time>}
@@ -111,7 +118,7 @@ export function SaytInbox(){
             </span>
               <span className={s.status}><span className={c.overdue?s.overdue:due?s.due:undefined}>{status}</span>
             </span>
-          </button>
+          </div>
         })}
         {!rows.length&&!conversationError&&<div className={s.empty} role="status">
           {isLoadingConversations?t('Yüklənir...','Loading...','Загрузка...'):query?t('Nəticə tapılmadı','No matches','Ничего не найдено'):

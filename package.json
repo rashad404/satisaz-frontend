@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "aysel:sync": "node sdk/aysel/install.mjs",
+    "aysel:check": "node sdk/aysel/install.mjs --check",
     "dev": "NODE_NO_WARNINGS=1 next dev",
     "prebuild": "node scripts/check-panel-contract.mjs",
     "build": "next build",

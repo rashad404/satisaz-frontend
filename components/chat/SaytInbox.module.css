@@ -27,17 +27,21 @@
 .waiting{border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .waiting[aria-pressed=true]{background:var(--waiting-bg);border-color:var(--waiting);color:var(--waiting)}
 .rows{overflow-y:auto;overscroll-behavior:contain;flex:0 1 auto;min-height:100px;background:var(--bg);border-radius:18px;border:1px solid var(--line);box-shadow:0 3px 12px #22274904}
-.row{display:grid;align-items:center;grid-template-columns:42px minmax(120px,1fr) 100px minmax(140px,2fr) minmax(126px,auto) 70px;gap:16px;width:100%;text-align:left;padding:20px 24px;min-width:0}
+.row{position:relative;isolation:isolate;display:grid;align-items:center;grid-template-columns:42px minmax(120px,1fr) 100px minmax(140px,2fr) minmax(126px,auto) 70px;gap:16px;width:100%;text-align:left;padding:20px 24px;min-width:0}
 .row+.row{border-top:1px solid var(--line)}
 .row:hover{background:color-mix(in srgb,var(--selected) 55%,var(--bg))}
-.row:focus-visible{outline-offset:-3px}
+.open{min-width:0;text-align:left;cursor:pointer}
+.open strong{display:block}
+.open::after{content:"";position:absolute;inset:0;z-index:1}
+.open:focus-visible::after{outline:2px solid var(--brand);outline-offset:-3px}
 .avatar{display:grid;place-items:center;height:42px;width:42px;border-radius:50%;background:#e7e6ff;color:#493fa4;font-weight:600;font-size:15px}
 .avatar[data-tone="1"]{background:#def4ec;color:#11634c}
 .avatar[data-tone="2"]{background:#dfeeff;color:#205c97}
 .avatar[data-tone="3"]{background:#ffe5dc;color:#984525}
 .avatar[data-tone="4"]{background:#f5e3f8;color:#7a3484}
 .person strong,.subject,.snippet,.mailStart h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.person small{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.copyId{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-width:44px;min-height:44px;margin:-10px 0;padding:0 4px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer}
+.copyId:hover,.copyId:focus-visible{color:var(--brand)}
 .person strong{font-size:16px;font-weight:600;letter-spacing:-.02em}
 .row time small{display:block;font-size:12px;line-height:1.25}
 .row time{grid-column:6;grid-row:1;text-align:right;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
