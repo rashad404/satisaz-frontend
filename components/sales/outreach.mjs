@@ -1,3 +1,4 @@
+import {adminLinks} from './customer.mjs'
 import {smsText} from './offer-messages.mjs'
 import {birthdays} from './birthdays.mjs'
 import {campaignCalendar,offerDraft,planNames,reasons,supportCampaign,winbackDraft} from './growth.mjs'
@@ -10,6 +11,36 @@ const types={domain:'Domain',hosting:'Hosting',email:'Business email',support:'T
 const options=list=>Object.entries(list).map(([key,label])=>'<option value="'+key+'">'+h(label)+'</option>').join('')
 const channel={sms:'SMS',email:'Email',call:'Call',whatsapp:'WhatsApp'}
 const ids=value=>value.trim().split(/[\s,;]+/).filter(Boolean)
+
+export function holidayReport(x,before=0){
+  const stages={clicked:'Link requests',visited:'Page visits',identified:'Signed in',selected:'Selected a plan',cart:'Added to cart',checkout:'Checkout',paid:'Purchased'}
+  const money=cents=>(cents/100).toFixed(2)+' AZN'
+  const overall='<details class="holidayOverall"><summary>All offer traffic, including shared links</summary>'+
+    line('Visits',x.visits)+line('Signed-in accounts',x.accounts)+line('Gifts redeemed',x.orders)+
+    line('Paid services',money(x.cents))+Object.entries(x.byService).map(([k,n])=>line(types[k]||k,n)).join('')+'</details>'
+  if(!x.email)return '<p>Individual tracking is unavailable.</p>'+overall
+  const {totals,rows,next}=x.email
+  const stats=Object.entries(stages).map(([key,label])=>'<div><b>'+h(totals[key])+'</b><small>'+label+'</small></div>').join('')
+  const entries=rows.map(row=>{
+    const events={...stages,clicked:'Link requested',visited:'Page visited',cart:'Added to cart',checkout:'Started checkout'}
+    const steps=Object.keys(stages).filter(k=>row[k]).sort((a,b)=>row[a]-row[b])
+    const last=steps.at(-1)
+    const recipient=Number(row.account)
+    const profile=adminLinks({account:String(recipient),adminId:row.adminId},x.local!==false)?.user
+    const product=row.product?(types[row.product]||row.product)+' / '+row.plan:''
+    const label=row.identified?'Account #'+recipient:'Link sent to #'+recipient
+    const progress=row.paid?money(row.cents):events[last]
+    return '<details class="holidayRecipient"><summary><span>'+h(label)+'</span><b>'+h(progress)+'</b></summary>'+
+      '<small>Proposal #'+h(row.proposal)+(product?' / '+h(product):'')+'</small>'+
+      (row.identified?'':'<small>Visitor identity unconfirmed.</small>')+
+      steps.map(k=>'<div><span>'+events[k]+'</span><time>'+h(date(row[k]))+'</time></div>').join('')+
+      (profile?'<a target="_blank" rel="noopener noreferrer" href="'+h(profile)+'">Open recipient profile</a>':'')+'</details>'
+  }).join('')
+  return '<div class="holidayStats">'+stats+'<div><b>'+money(totals.cents)+'</b><small>Email revenue</small></div></div>'+
+    '<small>Counted once per email link. Scanners can request links. Only matching signed-in accounts count toward sales. Times are in Baku.</small>'+
+    '<h3>Recipient activity</h3>'+(entries||'<p>No activity from individual links yet. Earlier shared links appear in overall results.</p>')+
+    '<div class="journeyActions">'+(before?button('Latest','nyStats'):'')+(next?button('Older links','nyStats',next):'')+'</div>'+overall
+}
 
 export async function mountOutreach(root,request,tab,names={},deals=[],legacyCount=0){
   const auto=tab==='automations'
@@ -305,15 +336,12 @@ export async function mountOutreach(root,request,tab,names={},deals=[],legacyCou
     if(action==='filterOffers'){product=b.dataset.key;page=0;return render()}
     if(action==='ny')return compose({...p?.definition,title:'2027 · 20 + 27 ₼ · '+(types[p?.definition?.target]||'Hosting'),target:p?.definition?.target||'hosting',channels:['email'],occasion:'newyear2027',discount:0,schedule:'once',start:p?.definition?.start||'2026-12-28T11:00'})
     if(action==='nyStats'){
-      const popup=open(title('2027 · Gift results')+'<div data-holiday>Checking payments…</div>')
+      const popup=open(line('New Year 2027','Email activity',button('Close','close'))+'<div data-holiday role="status">Loading results...</div>')
       const box=popup.querySelector('[data-holiday]')
       try{
-        const x=await api({action:'newYearStats'})
-        box.innerHTML=line('Visits',x.visits)+line('Signed-in accounts',x.accounts)+line('Gifts redeemed',x.orders)+
-          line('Paid service lines',(x.cents/100).toFixed(2)+' AZN')+
-          Object.entries(x.byService).map(([k,n])=>line(types[k]||k,n)).join('')+
-          '<small>All /2027 activity. A shared link cannot identify an individual email click. Revenue excludes unrelated basket items.</small>'
-      }catch{box.textContent='Results unavailable.'}
+        const x=await api({action:'newYearStats',before:id})
+        box.innerHTML=holidayReport(x,id)
+      }catch{box.textContent='Results unavailable. Please try again.'}
       return
     }
     if(action==='winback')return compose(winbackDraft())
