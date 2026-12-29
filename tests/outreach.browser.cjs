@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
- for(const width of [390,1360]){
+ for(const width of [375,1440]){
   const p=await browser.newPage({viewport:{width,height:850}})
   p.setDefaultTimeout(3500)
   const errors=[]
@@ -20,8 +20,9 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
         if(action==='upcoming'&&window.slow)return new Promise(resolve=>window.finish=()=>resolve(Response.json({preview:{product:'hosting',channel:'email',subject:'studio.invalid üçün hostinqin müddəti 1 günə bitir',button:'Hostinqi yenilə',url:'https://sayt.az/hostinqi-yenile',body:'Salam! studio.invalid üçün hostinqin müddəti 1 günə bitir. Sayt.az hesabınıza daxil olub müddəti uzada bilərsiniz.',expires:'2026-12-24',historical:true,date:'2026-12-23'}})))
         if(action==='upcoming')return Response.json({preview:{product:'hosting',channel:'sms',button:'Hostinqi yenilə',url:'https://sayt.az/hostinqi-yenile',body:'studio.invalid üçün hostinqin müddəti 1 günə bitir.',expires:'2026-12-24'}})
         if(action==='newYearStats')return Response.json({local:false,visits:9,accounts:2,orders:1,cents:15300,byService:{email:1},email:{
+          steps:{service:2,domain_invalid:1},services:{email:2},
           totals:{clicked:6,visited:5,identified:3,selected:3,cart:2,checkout:1,paid:1,cents:15300},
-          rows:[{account:11,adminId:11,proposal:171,clicked:1798565210,visited:1798565212,identified:1798565240,selected:1798565248,product:'email',plan:'Starter',cart:1798565250,checkout:1798565300,paid:1798565360,cents:15300},
+          rows:[{steps:[{at:1798565241,event:"domain_invalid",service:"email"}],account:11,adminId:11,proposal:171,clicked:1798565210,visited:1798565212,identified:1798565240,selected:1798565248,product:'email',plan:'Starter',cart:1798565250,checkout:1798565300,paid:1798565360,cents:15300},
           {account:10,adminId:10,proposal:170,clicked:1798565200,visited:1798565201}]}})
         if(action==='save')data.plans.push({id:1,definition:plan,status:'draft'})
         if(action==='preview')return Response.json({accounts:1,counts:{email:1,sms:1},excluded:{}})
@@ -71,7 +72,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await p.evaluate(()=>window.show('growth'))
   assert.equal(await p.locator('[data-view=alert]').count(),0)
   await cmd('nyStats')
+  await p.getByText('Service choices and checkout steps').click()
+  assert.match(await p.locator('[data-holiday]').innerText(),/Business email tab/)
   await p.locator('.holidayRecipient summary').first().click()
+  assert.match(await p.locator('.holidayRecipient').first().innerText(),/Invalid domain - Business email/)
   assert.equal(await p.locator('.holidayRecipient a').first().getAttribute('href'),'https://api.websiteca.com/admin/users/11')
   assert.equal(await p.locator('.holidayRecipient time').first().count(),1)
   assert(await p.locator('dialog').evaluate(x=>x.scrollWidth<=x.clientWidth+1))

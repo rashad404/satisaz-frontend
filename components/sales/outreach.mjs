@@ -14,6 +14,15 @@ const ids=value=>value.trim().split(/[\s,;]+/).filter(Boolean)
 
 export function holidayReport(x,before=0){
   const stages={clicked:'Link requests',visited:'Page visits',identified:'Signed in',selected:'Selected a plan',cart:'Added to cart',checkout:'Checkout',paid:'Purchased'}
+  const actions={
+    service:'Tapped a service',domain_pick:'Picked a saved domain',domain_type:'Started entering a domain',
+    submit:'Tapped Add to cart',login_start:'Started login',login_success:'Completed login',
+    login_cancel:'Closed login',login_blocked:'Login popup blocked',login_error:'Login failed',
+    domain_missing:'Missing domain',domain_invalid:'Invalid domain',cart_attempt:'Requested cart update',
+    duplicate:'Service already exists',phone:'Phone required',stale:'Cart changed',unavailable:'Offer unavailable',
+    pending:'Order pending',session_expired:'Session expired',offer_conflict:'Another offer in cart',
+    cart_busy:'Cart busy',invalid:'Cart validation failed',cart_error:'Cart update failed',load_error:'Offer failed to load'
+  }
   const money=cents=>(cents/100).toFixed(2)+' AZN'
   const overall='<details class="holidayOverall"><summary>All offer traffic, including shared links</summary>'+
     line('Visits',x.visits)+line('Signed-in accounts',x.accounts)+line('Gifts redeemed',x.orders)+
@@ -21,23 +30,31 @@ export function holidayReport(x,before=0){
   if(!x.email)return '<p>Individual tracking is unavailable.</p>'+overall
   const {totals,rows,next}=x.email
   const stats=Object.entries(stages).map(([key,label])=>'<div><b>'+h(totals[key])+'</b><small>'+label+'</small></div>').join('')
+  const breakdown=x.email.steps?'<details class="holidayOverall"><summary>Service choices and checkout steps</summary>'+
+    '<small>Each step counts a link once. Earlier emails may have incomplete activity.</small>'+
+    Object.entries(types).filter(([key])=>key!=='domain').map(([key,label])=>line(label+' tab',x.email.services?.[key]||0)).join('')+
+    Object.entries(actions).filter(([key])=>x.email.steps[key]).map(([key,label])=>line(label,x.email.steps[key])).join('')+'</details>':''
   const entries=rows.map(row=>{
     const events={...stages,clicked:'Link requested',visited:'Page visited',cart:'Added to cart',checkout:'Started checkout'}
-    const steps=Object.keys(stages).filter(k=>row[k]).sort((a,b)=>row[a]-row[b])
-    const last=steps.at(-1)
+    const steps=Object.keys(stages).filter(k=>row[k]).map(k=>({at:row[k],label:events[k]}))
+    for(const step of row.steps||[]){
+      if(Object.hasOwn(actions,step.event))steps.push({at:step.at,label:actions[step.event]+' - '+types[step.service]})
+    }
+    steps.sort((a,b)=>a.at-b.at)
+    const last=steps.at(-1)?.label
     const recipient=Number(row.account)
     const profile=adminLinks({account:String(recipient),adminId:row.adminId},x.local!==false)?.user
     const product=row.product?(types[row.product]||row.product)+' / '+row.plan:''
     const label=row.identified?'Account #'+recipient:'Link sent to #'+recipient
-    const progress=row.paid?money(row.cents):events[last]
+    const progress=row.paid?money(row.cents):last
     return '<details class="holidayRecipient"><summary><span>'+h(label)+'</span><b>'+h(progress)+'</b></summary>'+
       '<small>Proposal #'+h(row.proposal)+(product?' / '+h(product):'')+'</small>'+
       (row.identified?'':'<small>Visitor identity unconfirmed.</small>')+
-      steps.map(k=>'<div><span>'+events[k]+'</span><time>'+h(date(row[k]))+'</time></div>').join('')+
+      steps.map(step=>'<div><span>'+h(step.label)+'</span><time>'+h(date(step.at))+'</time></div>').join('')+
       (profile?'<a target="_blank" rel="noopener noreferrer" href="'+h(profile)+'">Open recipient profile</a>':'')+'</details>'
   }).join('')
   return '<div class="holidayStats">'+stats+'<div><b>'+money(totals.cents)+'</b><small>Email revenue</small></div></div>'+
-    '<small>Counted once per email link. Scanners can request links. Only matching signed-in accounts count toward sales. Times are in Baku.</small>'+
+    '<small>Counted once per email link. Scanners can request links. Only matching signed-in accounts count toward sales. Times are in Baku. Only the latest occurrence of each step per service is shown.</small>'+breakdown+
     '<h3>Recipient activity</h3>'+(entries||'<p>No activity from individual links yet. Earlier shared links appear in overall results.</p>')+
     '<div class="journeyActions">'+(before?button('Latest','nyStats'):'')+(next?button('Older links','nyStats',next):'')+'</div>'+overall
 }
