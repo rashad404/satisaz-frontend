@@ -13,6 +13,16 @@ import {pathToFileURL} from 'node:url'
 import {localGateway} from './local-host.mjs'
 import {createPreviewClient,previewReply} from '../../../kai/lib/preview-reply.js'
 
+// Only compare a standalone name against verified slots. Never trigger a search here.
+export function matchedSite(question,names){
+  if(typeof question!=='string'||!names)return null
+  const text=question.trim().replace(/\s*\.\s*/g,'.')
+  const name=hostname(text.replace(/^([a-z0-9-]+)\s+az\.?$/i,'$1.az'))
+  if(!name)return null
+  const key=Object.keys(names).find(k=>/^site\d+$/.test(k)&&hostname(names[k])===name)
+  return key?'['+key+']':null
+}
+
 const summaryFile=process.env.AYSEL_CONVERSION_FILE||(
   process.env.STATE_DIRECTORY ? process.env.STATE_DIRECTORY+'/conversion-summary.json' :
   new URL('../../backend/storage/app/private/sales/conversion-summary.json',import.meta.url))
@@ -248,7 +258,11 @@ export function previewServer(client=null,record=recordRequest,internal=false,re
           try{
             const {domainNames:names,...facts}=await resolve(internal,data.ticket,requestId)
             account=facts
-            if(facts.verified===true)domainNames=names
+            if(facts.verified===true){
+              domainNames=names
+              const site=matchedSite(data.question,names)
+              if(site)account.mentionedSites=[site]
+            }
           }
           catch{trace.accountUnavailable=true}
           delete data.ticket
